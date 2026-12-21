@@ -154,4 +154,3 @@ async def test_protocol(client):
                 order = (await invoke("place_order", preview_id=key))["data"]["order_id"]
                 assert (await invoke("track_order", order_id=order))["data"]["status"] == "Confirmed"
                 assert (await invoke("cancel_order", order_id=order))["data"]["status"] == "Cancelled"
-

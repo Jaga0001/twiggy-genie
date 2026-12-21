@@ -257,4 +257,3 @@ def cancel_order(user_id, request):
     if not cancelled:
         raise HTTPException(409, "Order can only be cancelled before preparation")
     return {"order_id": request.order_id, "status": "Cancelled"}
-

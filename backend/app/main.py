@@ -117,4 +117,3 @@ def cancel(order_id: schemas.OpaqueID, user_id: int = Depends(user)):
 
 
 app.mount("/", authenticated_transport)
-

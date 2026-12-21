@@ -22,4 +22,3 @@ def database():
     Base.metadata.create_all(engine)
     yield
     engine.dispose()
-

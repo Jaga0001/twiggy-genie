@@ -69,4 +69,3 @@ def create_user(db, credentials):
     db.flush()
     db.add_all([Cart(user_id=user.id), Preference(user_id=user.id, profile=Profile().model_dump())])
     return user.id
-

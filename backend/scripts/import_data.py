@@ -41,4 +41,3 @@ if __name__ == "__main__":
     args = parser.parse_args()
     restaurants, dishes = import_data(args.data)
     print(f"Imported {restaurants} restaurants and {dishes} dishes")
-

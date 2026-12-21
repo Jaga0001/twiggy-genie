@@ -16,4 +16,3 @@ def check_dish(dish, diet, allergens):
 def check_budget(total, budget):
     if budget is not None and total > budget:
         raise HTTPException(422, "Total exceeds budget")
-

@@ -87,4 +87,3 @@ class StatusEvent(Base):
 
 engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 Session = sessionmaker(engine)
-

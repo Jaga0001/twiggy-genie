@@ -42,4 +42,3 @@ def downgrade():
     for table in ("order_status_history", "order_items", "orders", "order_previews", "cart_items",
                   "carts", "dishes", "restaurants", "preferences", "users"):
         op.drop_table(table)
-

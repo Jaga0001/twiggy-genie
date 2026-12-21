@@ -24,4 +24,3 @@ if __name__ == "__main__":
     dishes = read("dishes", 3000)
     assert {row["restaurant_id"] for row in dishes} == {row["id"] for row in restaurants}
     print("Verified 120 original restaurants and 3,000 original dishes, matching IDs and relationships.")
-

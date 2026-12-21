@@ -105,4 +105,3 @@ async def authenticated_transport(scope, receive, send):
             actor.reset(token)
         return
     await JSONResponse({"detail": "Not found"}, 404)(scope, receive, send)
-

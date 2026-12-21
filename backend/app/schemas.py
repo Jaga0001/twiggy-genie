@@ -55,4 +55,3 @@ class Confirm(PreviewID):
 
 class OrderID(Input):
     order_id: OpaqueID
-
