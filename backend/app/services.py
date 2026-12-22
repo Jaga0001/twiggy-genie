@@ -9,10 +9,11 @@ from sqlalchemy import select
 from app.auth import matches
 from app.guardrails import check_budget, check_dish
 from app.models import Cart, CartItem, Dish, Order, OrderItem, Preference, Preview, Restaurant, Session, StatusEvent, User
-from app.schemas import Profile
+from app.schemas import Profile, Search
 
 STATES = ("Confirmed", "Preparing", "Out for delivery", "Delivered")
 HIGH_VALUE = 200_000
+DESSERT_NAMES = ("brownie", "fruit custard", "gulab jamun", "peanut chikki", "rasmalai")
 
 
 def now():
@@ -41,6 +42,11 @@ def preferences(db, user_id):
     return Profile.model_validate(db.get(Preference, user_id).profile)
 
 
+def get_profile(user_id):
+    with Session() as db:
+        return preferences(db, user_id)
+
+
 def update_profile(user_id, profile):
     if (profile.latitude is None) != (profile.longitude is None):
         raise HTTPException(422, "Provide both coordinates")
@@ -51,34 +57,106 @@ def update_profile(user_id, profile):
     return profile
 
 
+def eta(restaurant, profile, prep_minutes):
+    if profile.latitude is None or profile.longitude is None:
+        raise HTTPException(422, "Set delivery coordinates in your profile")
+    lat1, lat2 = map(math.radians, (restaurant["lat"], profile.latitude))
+    delta_lon = math.radians(profile.longitude - restaurant["lng"])
+    arc = math.sin((lat2 - lat1) / 2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2)**2
+    km = 12742 * math.asin(math.sqrt(min(1, arc)))
+    return prep_minutes + math.ceil(km * 3)
+
+
+def check_availability(dish):
+    if dish.raw.get("is_available", True) is not True:
+        raise HTTPException(422, "Dish is unavailable")
+
+
+def check_criteria(dish, restaurant, profile, request, quantity):
+    criteria = request.criteria
+    check_availability(dish)
+    check_dish(dish.raw, profile.diet, profile.allergens)
+    check_dish(dish.raw, request.diet, criteria.allergens if criteria else [])
+    for budget in (profile.budget_paise, request.budget_paise):
+        check_budget(dish.price * quantity, budget)
+    if criteria:
+        name = dish.raw["name"].casefold()
+        if criteria.dish.casefold() not in name:
+            raise HTTPException(422, "Dish does not match the requested name")
+        if criteria.category == "dessert" and not any(dessert in name for dessert in DESSERT_NAMES):
+            raise HTTPException(422, "Dish does not match the requested category")
+        if criteria.min_spice and dish.raw.get("spice_level", 0) < criteria.min_spice:
+            raise HTTPException(422, "Dish does not match the requested spice level")
+        if criteria.max_eta_minutes and eta(restaurant, profile, dish.raw["prep_minutes"]) > criteria.max_eta_minutes:
+            raise HTTPException(422, "Dish exceeds the requested delivery time")
+
+
+def matches_restaurant(row, profile, request):
+    city = (request.city or profile.city).casefold()
+    return (
+        (not city or city == row["city"].casefold())
+        and request.cuisine.casefold() in row["cuisine"].casefold()
+        and (not request.open_only or row["is_open"] is True)
+        and (not request.criteria or request.criteria.restaurant.casefold() in row["name"].casefold()
+             or request.criteria.restaurant.casefold() == row["id"].casefold())
+    )
+
+
+def public_dish(dish, restaurant, profile):
+    return {
+        "id": dish.id, "restaurant_id": dish.restaurant_id, "name": dish.raw["name"],
+        "price_paise": dish.price, "veg_type": dish.raw["veg_type"],
+        "jain_friendly": dish.raw["jain_friendly"], "allergens": dish.raw.get("allergens"),
+        "eta_minutes": eta(restaurant, profile, dish.raw["prep_minutes"])
+        if profile.latitude is not None and restaurant["city"].casefold() == profile.city.casefold() else None,
+    }
+
+
+def eligible_dishes(db, profile, request, restaurants):
+    if (request.criteria and request.criteria.max_eta_minutes and
+            (profile.latitude is None or not profile.city or (request.city and request.city.casefold() != profile.city.casefold()))):
+        raise HTTPException(422, "Set delivery coordinates in your profile")
+    for dish in db.scalars(select(Dish).where(Dish.restaurant_id.in_(restaurants)).order_by(Dish.id)):
+        if request.criteria and dish.id in request.criteria.exclude_dish_ids:
+            continue
+        try:
+            check_criteria(dish, restaurants[dish.restaurant_id], profile, request,
+                           request.criteria.quantity if request.criteria else 1)
+        except HTTPException:
+            continue
+        yield dish
+
+
 def search_restaurants(user_id, request):
     with Session() as db:
         profile = preferences(db, user_id)
-        city = (request.city or profile.city).casefold()
-        diets = [profile.diet, request.diet]
-        limits = [x for x in (profile.budget_paise, request.budget_paise) if x is not None]
-        candidates = set()
-        for dish in db.scalars(select(Dish)):
-            try:
-                for diet in diets:
-                    check_dish(dish.raw, diet, profile.allergens)
-                check_budget(dish.price, min(limits, default=None))
-            except HTTPException:
-                continue
-            candidates.add(dish.restaurant_id)
-        return {"restaurants": [
-            row.raw for row in db.scalars(select(Restaurant).order_by(Restaurant.id))
-            if row.id in candidates
-            and (not city or city == row.raw["city"].casefold())
-            and request.cuisine.casefold() in row.raw["cuisine"].casefold()
-            and (not request.open_only or row.raw["is_open"] is True)
-        ]}
+        restaurants = {row.id: row.raw for row in db.scalars(select(Restaurant).order_by(Restaurant.id))
+                       if matches_restaurant(row.raw, profile, request)}
+        dishes = list(eligible_dishes(db, profile, request, restaurants))
+        candidates = {dish.restaurant_id for dish in dishes}
+        matches = [row for key, row in restaurants.items() if key in candidates]
+        if request.criteria is None:
+            return {"restaurants": matches}
+        # Give each matching restaurant a chance to contribute to the first page.
+        first = {}
+        for dish in dishes:
+            first.setdefault(dish.restaurant_id, dish)
+        return {"restaurants": [{key: row[key] for key in ("id", "name", "city", "cuisine")}
+                                for row in matches[:10]],
+                "dishes": [public_dish(dish, restaurants[dish.restaurant_id], profile)
+                           for dish in list(first.values())[:10]]}
 
 
 def get_menu(user_id, request):
     with Session() as db:
-        if db.get(Restaurant, request.restaurant_id) is None:
+        row = db.get(Restaurant, request.restaurant_id)
+        if row is None:
             raise HTTPException(404, "Restaurant not found")
+        if request.filters is not None:
+            profile = preferences(db, user_id)
+            restaurants = {row.id: row.raw} if matches_restaurant(row.raw, profile, request.filters) else {}
+            return {"dishes": [public_dish(dish, row.raw, profile)
+                               for dish in eligible_dishes(db, profile, request.filters, restaurants)]}
         return {"dishes": [row.raw for row in db.scalars(select(Dish).where(
             Dish.restaurant_id == request.restaurant_id).order_by(Dish.id))]}
 
@@ -88,7 +166,7 @@ def items(db, user_id):
         CartItem.user_id == user_id).order_by(Dish.id)).all()
 
 
-def quote(db, user_id, validate=False, delivery=False):
+def quote(db, user_id, validate=False, delivery=False, filters=None):
     rows = items(db, user_id)
     profile = preferences(db, user_id)
     subtotal = sum(item.quantity * dish.price for item, dish in rows)
@@ -112,16 +190,23 @@ def quote(db, user_id, validate=False, delivery=False):
         for _, dish in rows:
             if dish.restaurant_id != result["restaurant_id"]:
                 raise HTTPException(422, "A cart can contain dishes from one restaurant")
+            check_availability(dish)
             check_dish(dish.raw, profile.diet, profile.allergens)
         check_budget(subtotal, profile.budget_paise)
+        if filters:
+            if not matches_restaurant(restaurant, profile, filters):
+                raise HTTPException(422, "Cart restaurant does not match the request")
+            check_budget(subtotal, filters.budget_paise)
+            # Name and spice are discovery filters; safety constraints apply to the whole cart.
+            criteria = filters.criteria
+            if criteria:
+                filters = filters.model_copy(update={"criteria": criteria.model_copy(update={
+                    "dish": "", "min_spice": None, "category": None,
+                })})
+            for item, dish in rows:
+                check_criteria(dish, restaurant, profile, filters, item.quantity)
         if delivery:
-            if profile.latitude is None or profile.longitude is None:
-                raise HTTPException(422, "Set delivery coordinates in your profile")
-            lat1, lat2 = map(math.radians, (restaurant["lat"], profile.latitude))
-            delta_lon = math.radians(profile.longitude - restaurant["lng"])
-            arc = math.sin((lat2 - lat1) / 2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(delta_lon / 2)**2
-            km = 12742 * math.asin(math.sqrt(min(1, arc)))
-            result["eta_minutes"] = max(dish.raw["prep_minutes"] for _, dish in rows) + math.ceil(km * 3)
+            result["eta_minutes"] = eta(restaurant, profile, max(dish.raw["prep_minutes"] for _, dish in rows))
             result["delivery_location"] = [profile.latitude, profile.longitude]
     return result
 
@@ -135,12 +220,13 @@ def add_to_cart(user_id, request):
         if item is None:
             item = CartItem(user_id=user_id, dish_id=request.dish_id, quantity=0)
             db.add(item)
-        if not 1 <= request.quantity <= 99 or item.quantity + request.quantity > 99:
+        quantity = request.quantity if request.mode == "set" else item.quantity + request.quantity
+        if not 1 <= quantity <= 99:
             raise HTTPException(422, "Invalid cart quantity")
-        item.quantity += request.quantity
+        item.quantity = quantity
         cart.version += 1
         db.flush()
-        return quote(db, user_id, validate=True)
+        return quote(db, user_id, validate=True, filters=request.filters)
 
 
 def view_cart(user_id, request=None):
@@ -159,9 +245,11 @@ def clear_cart(user_id):
 def preview_order(user_id, request=None):
     with Session.begin() as db:
         cart = lock_cart(db, user_id)
-        snapshot = quote(db, user_id, validate=True, delivery=True)
+        filters = request.filters if request else None
+        snapshot = quote(db, user_id, validate=True, delivery=True, filters=filters)
         preview = Preview(id=uuid4().hex, user_id=user_id, version=cart.version,
-                          expires=now() + interval("PREVIEW_TTL_SECONDS", 600), quote=snapshot)
+                          expires=now() + interval("PREVIEW_TTL_SECONDS", 600),
+                          quote={**snapshot, "constraints": filters.model_dump()} if filters else snapshot)
         db.add(preview)
         return {"preview_id": preview.id, "expires_at": preview.expires,
                 "requires_high_value_confirmation": snapshot["total_paise"] > HIGH_VALUE, **snapshot}
@@ -170,7 +258,12 @@ def preview_order(user_id, request=None):
 def check_preview(db, user_id, cart, preview):
     if preview.expires <= now():
         raise HTTPException(409, "Preview expired")
-    if preview.version != cart.version or preview.quote != quote(db, user_id, validate=True, delivery=True):
+    if preview.version != cart.version:
+        raise HTTPException(409, "Preview is stale")
+    expected = dict(preview.quote)
+    constraints = expected.pop("constraints", None)
+    filters = Search.model_validate(constraints) if constraints else None
+    if expected != quote(db, user_id, validate=True, delivery=True, filters=filters):
         raise HTTPException(409, "Preview is stale")
 
 
@@ -185,6 +278,23 @@ def confirm(user_id, request):
             raise HTTPException(422, "Explicit confirmation required")
         preview.confirmed = True
     return {"confirmed": True}
+
+
+def confirm_chat(user_id, preview_id, high_value):
+    with Session.begin() as db:
+        cart = lock_cart(db, user_id)
+        preview = owned(db, Preview, preview_id, user_id)
+        requires_extra = preview.quote["total_paise"] > HIGH_VALUE
+        if high_value and not (requires_extra and preview.chat_accepted):
+            raise HTTPException(409, "Confirm the preview before confirming the high-value order")
+        if db.scalar(select(Order.id).where(Order.preview_id == preview.id)):
+            return not requires_extra or high_value
+        check_preview(db, user_id, cart, preview)
+        preview.chat_accepted = True
+        if requires_extra and not high_value:
+            return False
+        preview.confirmed = True
+        return True
 
 
 def transition(db, order, target, timestamp):

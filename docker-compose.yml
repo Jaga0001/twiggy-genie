@@ -18,6 +18,10 @@ services:
       DATABASE_URL: postgresql+psycopg://twiggy:${POSTGRES_PASSWORD}@db:5432/twiggy
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost,localhost:*,127.0.0.1,127.0.0.1:*}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-45}
+      OLLAMA_MAX_TOOL_ITERATIONS: ${OLLAMA_MAX_TOOL_ITERATIONS:-3}
     depends_on:
       db:
         condition: service_healthy
@@ -25,5 +29,11 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/data:ro
+  frontend:
+    build: ./frontend
+    environment:
+      TWIGGY_API_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
 volumes:
   postgres:

@@ -56,6 +56,7 @@ class Preview(Base):
     expires: Mapped[int]
     quote: Mapped[dict] = mapped_column(JSON)
     confirmed: Mapped[bool] = mapped_column(default=False)
+    chat_accepted: Mapped[bool] = mapped_column(default=False)
 
 
 class Order(Base):

@@ -77,6 +77,9 @@ def test_ingestion():
 
 def test_guardrails(client):
     headers, _ = register(client)
+    spec = client.get("/openapi.json").json()
+    assert spec["paths"]["/chat"]["post"]["security"] == [{"HTTPBearer": []}]
+    assert spec["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
     assert client.get("/cart").status_code == 401
     profile(client, headers, diet="vegetarian")
     assert add(client, headers, "D0002").status_code == 422
@@ -89,6 +92,22 @@ def test_guardrails(client):
     profile(client, headers, budget_paise=100_000)
     assert add(client, headers).status_code == 422
     assert client.get("/cart", headers=headers).json()["items"] == []
+
+
+def test_confirmation_input_and_secret_redaction(client):
+    headers, mcp_token = register(client)
+    profile(client, headers)
+    assert add(client, headers, qty=2).status_code == 200
+    key = client.post("/order-previews", headers=headers).json()["preview_id"]
+    path = f"/order-previews/{key}/confirm"
+    body = {"preview_id": key, "password": PASSWORD, "accept": True, "accept_high_value": True}
+    for changes in ({"accept": 1}, {"accept_high_value": "yes"}, {"accept_high_value": 1}):
+        assert client.post(path, headers=headers, json={**body, **changes}).status_code == 422
+    response = client.post(path, headers=headers, json={**body, "password": "test-short"})
+    assert response.status_code == 422
+    assert "test-short" not in response.text
+    assert client.post(path, headers={"Authorization": f"Bearer {mcp_token}"}, json=body).status_code == 401
+    assert client.post("/orders", headers=headers, json={"preview_id": key}).status_code == 409
 
 
 def test_checkout(client, monkeypatch):
@@ -145,6 +164,8 @@ async def test_protocol(client):
 
                 assert (await invoke("search_restaurants"))["data"]["restaurants"][0]["id"] == "R001"
                 assert (await invoke("get_menu", restaurant_id="R001"))["ok"]
+                malformed = await session.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": "1"})
+                assert malformed.isError
                 assert (await invoke("add_to_cart", dish_id="D0005", quantity=1))["status"] == 422
                 assert (await invoke("add_to_cart", dish_id="D0001", quantity=1))["ok"]
                 assert (await invoke("view_cart"))["data"]["total_paise"] == 100_001

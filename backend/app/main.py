@@ -1,26 +1,39 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app import schemas, services
 from app.auth import create_user, find_user, identity, matches, secret, tokens
-from app.mcp_server import authenticated_transport, server
+from app.chat import router
+from app.mcp_server import authenticated_transport, mcp_lifespan
 from app.models import Session
 
 
 @asynccontextmanager
 async def lifespan(app):
     secret("JWT_SECRET")
-    async with server.session_manager.run():
+    app.state.conversations = {}
+    async with mcp_lifespan():
         yield
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
+bearer = HTTPBearer(auto_error=False)
 
 
-def user(authorization: str = Header(default="")):
+@app.exception_handler(RequestValidationError)
+async def redact_validation_input(request, error):
+    details = [{key: issue[key] for key in ("type", "loc", "msg")} for issue in error.errors()]
+    return JSONResponse({"detail": details}, status_code=422)
+
+
+def user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    authorization = f"{credentials.scheme} {credentials.credentials}" if credentials else ""
     return identity(authorization, "rest")
 
 
@@ -55,8 +68,7 @@ def login(body: schemas.Credentials):
 
 @app.get("/profile")
 def get_profile(user_id: int = Depends(user)):
-    with Session() as db:
-        return services.preferences(db, user_id)
+    return services.get_profile(user_id)
 
 
 @app.put("/profile")
@@ -116,4 +128,5 @@ def cancel(order_id: schemas.OpaqueID, user_id: int = Depends(user)):
     return services.cancel_order(user_id, schemas.OrderID(order_id=order_id))
 
 
+app.include_router(router(user))
 app.mount("/", authenticated_transport)

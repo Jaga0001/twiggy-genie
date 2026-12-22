@@ -1,6 +1,6 @@
 # REST API
 
-Use the access token as an Authorization Bearer header after registration or login. OpenAPI at /docs describes request validation. IDs use the original catalog formats or 32 hex characters for previews and orders.
+After registration or login, click **Authorize** in Swagger at `/docs` and paste the raw `access_token`. Swagger adds the `Bearer` prefix automatically. For direct HTTP requests, send the token in the `Authorization: Bearer <access_token>` header. IDs use the original catalog formats or 32 hex characters for previews and orders.
 
 | Method and path | Body or result |
 | --- | --- |
@@ -21,3 +21,29 @@ Use the access token as an Authorization Bearer header after registration or log
 | POST /orders/{order_id}/cancel | Cancel before preparation |
 
 Provide delivery coordinates in the profile before previewing. Session tokens expire after one hour. An unknown or foreign order or preview returns 404. A stale preview, expired preview, or ineligible cancellation returns 409.
+
+## Chat API
+
+`POST /chat` requires a REST-audience bearer token. Start with a `message` and retain the returned `conversation_id` for the next turn. Request examples are shown in order.
+
+```json
+{"message":"Find vegetarian food in Pune under ₹350"}
+```
+
+```json
+{"conversation_id":"<conversation_id>","message":"add two <dish_id>"}
+```
+
+```json
+{"conversation_id":"<conversation_id>","message":"preview order"}
+```
+
+```json
+{"conversation_id":"<conversation_id>","message":"confirm order","preview_id":"<preview_id>"}
+```
+
+Render `order_preview.items`, currency, `total_paise`, and `expires_at` before offering confirmation. Send the reported `confirmation_required` phrase with the same preview ID only after an explicit user action. Above ₹2,000 the first confirmation yields a second stage with the phrase `confirm high-value order`. If Commerce reports a stale or expired quote, request a fresh preview. Repeating checkout with the same approved preview returns the existing simulated order.
+
+Responses include `conversation_id`, `assistant_response`, `restaurants`, `dishes`, `cart`, `order_preview`, `confirmation_required`, `order`, `error`, and `tools_executed`. Errors within a turn return the conversation ID and a safe message. Authentication, invalid bodies, unknown conversations, concurrent turns, and capacity errors use normal HTTP status codes. The UI should render catalog strings as text and format integer paise as INR.
+
+Examples of supported follow-ups include “show the menu for R001”, “make it two”, “view my cart”, “another option”, “track my order”, and “cancel order <order_id>”. Configure the user's profile before requesting an ETA or preview.
