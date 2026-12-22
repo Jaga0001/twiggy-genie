@@ -6,6 +6,10 @@ export type Dish = {
 };
 export type Cart = {
   items: { dish_id: string; name: string; quantity: number; unit_price_paise: number; line_total_paise: number }[];
+  subtotal_paise: number;
+  delivery_fee_paise: number;
+  tax_paise: number;
+  platform_fee_paise: number;
   total_paise: number;
 };
 export type Preview = Cart & { preview_id: string; expires_at: number; eta_minutes: number };
