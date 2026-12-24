@@ -10,7 +10,7 @@ ETA uses the longest preparation estimate plus straight-line travel at a simulat
 
 1. FastAPI verifies the REST token and checks the conversation owner. The chat adapter issues a scoped MCP token and opens an SDK Streamable HTTP session against the same authenticated ASGI transport that serves external MCP clients.
 2. Ollama extracts a typed discovery intent. The adapter combines it with conversation constraints, passes the allowed portion of the discovered MCP schema to Ollama, and validates the native selection and the fully bound arguments before invoking the tool.
-3. Commerce combines the request with the current profile and persisted catalog. The adapter validates structured results, passes a restricted projection back to Ollama, and constructs the response from verified records.
+3. Commerce combines the request with the current profile and persisted catalog. The adapter validates structured results and constructs the response directly from verified records.
 4. For clarification questions, the backend chooses what to ask and Ollama writes the wording from the trusted prompt. The backend uses the original wording if Ollama is unavailable or the reply fails validation.
 5. Explicit user commands drive cart changes, preview, confirmation, tracking, and cancellation. The adapter records consent via the Commerce confirmation service before invoking `place_order` over MCP. Passwords and tokens stay outside model context.
 

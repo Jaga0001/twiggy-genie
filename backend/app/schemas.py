@@ -27,6 +27,7 @@ OpaqueID = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
 
 class Criteria(Input):
+    cheapest_first: bool = Field(default=False, strict=True)
     dish: str = Field(default="", max_length=100)
     restaurant: str = Field(default="", max_length=100)
     allergens: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(default_factory=list, max_length=32)
@@ -58,6 +59,10 @@ class Add(Input):
     filters: Search | None = None
 
 
+class CartQuantity(Input):
+    quantity: int = Field(strict=True, ge=0, le=99)
+
+
 class QuoteInput(Input):
     filters: Search | None = None
 
@@ -83,11 +88,26 @@ class OrderID(Input):
     order_id: OpaqueID
 
 
+class Route(Input):
+    kind: Literal["greeting", "identity", "casual", "ack", "food", "restaurants", "menu", "more", "refine",
+                  "compare", "detail", "cart", "checkout", "confirm", "track", "cancel",
+                  "clarify", "unrelated", "reset", "profile", "unknown"]
+
+
 class Intent(Search):
     action: Literal["search", "menu", "clarify"]
     location: str = Field(default="", max_length=100)
     follow_up: bool = Field(default=False, strict=True)
     clarify: Literal["meal", "location", "constraints", "selection"] = "meal"
+
+
+class SemanticTurn(Intent):
+    kind: Literal["greeting", "identity", "casual", "ack", "food", "restaurants", "menu", "more",
+                  "refine", "compare", "detail", "clarify", "unrelated", "unknown"]
+
+
+class AssistantReply(Input):
+    message: str = Field(min_length=1, max_length=500)
 
 
 class ChatInput(Input):
@@ -109,6 +129,7 @@ class RestaurantCard(Wire):
     name: str
     city: str
     cuisine: str
+    is_open: bool
 
 
 class DishCard(Wire):
@@ -120,6 +141,7 @@ class DishCard(Wire):
     jain_friendly: bool
     allergens: list[str] | None
     eta_minutes: int | None
+    is_available: bool
 
 
 class DishResults(Wire):
@@ -128,6 +150,7 @@ class DishResults(Wire):
 
 class SearchResults(DishResults):
     restaurants: list[RestaurantCard]
+    empty_reason: Literal["not_in_catalog", "unavailable", "budget", "dietary", "city", "no_match"] | None = None
 
 
 class CartLine(Wire):
@@ -167,11 +190,26 @@ class OrderView(Wire):
     eta_minutes: int | None = None
     estimated_delivery_at: int | None = None
     history: list[StatusView] | None = None
+    placed_at: int | None = None
+    cart: CartView | None = None
+
+
+class MealPlan(Wire):
+    people: int
+    budget_paise: Money
+    subtotal_paise: Money
+    remaining_paise: Money
+    items: list[CartLine]
+    restaurant: RestaurantCard
 
 
 class ChatResponse(Input):
+    comparison: list[DishCard] = Field(default_factory=list)
+    meal_plan: MealPlan | None = None
+    suggestions: list[str] = Field(default_factory=list, max_length=3)
     conversation_id: OpaqueID
     assistant_response: str
+    profile: Profile | None = None
     restaurants: list[RestaurantCard] = Field(default_factory=list)
     dishes: list[DishCard] = Field(default_factory=list)
     cart: CartView | None = None
@@ -180,3 +218,4 @@ class ChatResponse(Input):
     order: OrderView | None = None
     error: str | None = None
     tools_executed: list[str] = Field(default_factory=list)
+    metrics: dict[str, int | None] | None = None

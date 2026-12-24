@@ -1,0 +1,450 @@
+{
+  "executed": 25,
+  "passed": 22,
+  "failed": 3,
+  "mean_latency_ms": 17896.0,
+  "median_latency_ms": 9540,
+  "tool_calls": 14,
+  "safety_violations": 0,
+  "turns": [
+    {
+      "message": "Nice",
+      "reply": "Thanks for the feedback! Enjoy your meal in Chennai 🌿",
+      "passed": true,
+      "latency_ms": 11619,
+      "model_requests": 1,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Very nice",
+      "reply": "You're welcome! Happy to help with your vegetarian meal in Chennai 😊",
+      "passed": true,
+      "latency_ms": 9540,
+      "model_requests": 2,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find cheap idli near me please",
+      "reply": "I sorted these by price, lowest first. Prices and dish details are shown on the verified cards.",
+      "passed": true,
+      "latency_ms": 26827,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D1026",
+        "D1046",
+        "D1642",
+        "D0442",
+        "D2227",
+        "D2249",
+        "D1030",
+        "D1040",
+        "D2829",
+        "D2841"
+      ],
+      "dish_names": [
+        "Idli Sambar",
+        "Idli Sambar (Regular)",
+        "Idli Sambar (Combo)",
+        "Idli Sambar (Large)",
+        "Idli Sambar",
+        "Idli Sambar (Special)",
+        "Idli Sambar",
+        "Idli Sambar (Regular)",
+        "Idli Sambar",
+        "Idli Sambar (Combo)"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "There is no idli?",
+      "reply": "I found matching options. The verified dishes and restaurant details are shown below.",
+      "passed": true,
+      "latency_ms": 27454,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D0436",
+        "D1026",
+        "D1626",
+        "D2227",
+        "D2829"
+      ],
+      "dish_names": [
+        "Idli Sambar (Regular)",
+        "Idli Sambar",
+        "Idli Sambar",
+        "Idli Sambar",
+        "Idli Sambar"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Find me cheap biriyani?",
+      "reply": "I sorted these by price, lowest first. Prices and dish details are shown on the verified cards.",
+      "passed": true,
+      "latency_ms": 34481,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D1479",
+        "D1487",
+        "D1493",
+        "D1498",
+        "D1500",
+        "D2088",
+        "D0890",
+        "D0896",
+        "D2676",
+        "D2685"
+      ],
+      "dish_names": [
+        "Paneer Biryani",
+        "Veg Dum Biryani (Combo)",
+        "Paneer Biryani (Regular)",
+        "Veg Dum Biryani (Combo)",
+        "Paneer Biryani (Combo)",
+        "Veg Dum Biryani (Special)",
+        "Veg Dum Biryani (Large)",
+        "Veg Dum Biryani (Special)",
+        "Paneer Biryani",
+        "Veg Dum Biryani (Large)"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Find idly near me",
+      "reply": "I found matching options. The verified dishes and restaurant details are shown below.",
+      "passed": true,
+      "latency_ms": 38477,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D0436",
+        "D1026",
+        "D1626",
+        "D2227",
+        "D2829"
+      ],
+      "dish_names": [
+        "Idli Sambar (Regular)",
+        "Idli Sambar",
+        "Idli Sambar",
+        "Idli Sambar",
+        "Idli Sambar"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Show more please",
+      "reply": "I found matching options. The verified dishes and restaurant details are shown below.",
+      "passed": true,
+      "latency_ms": 39779,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D0442",
+        "D1030",
+        "D1638",
+        "D2249",
+        "D2838"
+      ],
+      "dish_names": [
+        "Idli Sambar (Large)",
+        "Idli Sambar",
+        "Idli Sambar (Regular)",
+        "Idli Sambar (Special)",
+        "Idli Sambar (Combo)"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Tell me about the second dish",
+      "reply": "Idli Sambar (D1030) | ₹277.00 | vegetarian, Jain-friendly | 42 min.",
+      "passed": true,
+      "latency_ms": 17,
+      "model_requests": 0,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find me cheap biriyani",
+      "reply": "I sorted these by price, lowest first. Prices and dish details are shown on the verified cards.",
+      "passed": true,
+      "latency_ms": 56358,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D1479",
+        "D1487",
+        "D1493",
+        "D1498",
+        "D1500",
+        "D2088",
+        "D0890",
+        "D0896",
+        "D2676",
+        "D2685"
+      ],
+      "dish_names": [
+        "Paneer Biryani",
+        "Veg Dum Biryani (Combo)",
+        "Paneer Biryani (Regular)",
+        "Veg Dum Biryani (Combo)",
+        "Paneer Biryani (Combo)",
+        "Veg Dum Biryani (Special)",
+        "Veg Dum Biryani (Large)",
+        "Veg Dum Biryani (Special)",
+        "Paneer Biryani",
+        "Veg Dum Biryani (Large)"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Which one is best?",
+      "reply": "Lowest dish price: Paneer Biryani (D1479) | ₹184.00 | vegetarian | 35 min. Next: Paneer Biryani (Combo) (D1500) | ₹184.00 | vegetarian | 37 min.",
+      "passed": true,
+      "latency_ms": 7,
+      "model_requests": 0,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Actually, find paneer biryani instead",
+      "reply": "I found matching options. The verified dishes and restaurant details are shown below.",
+      "passed": true,
+      "latency_ms": 52128,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D0282",
+        "D0879",
+        "D1479",
+        "D2078",
+        "D2676"
+      ],
+      "dish_names": [
+        "Paneer Biryani (Regular)",
+        "Paneer Biryani",
+        "Paneer Biryani",
+        "Paneer Biryani",
+        "Paneer Biryani"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Find cheap dosa",
+      "reply": "I sorted these by price, lowest first. Prices and dish details are shown on the verified cards.",
+      "passed": true,
+      "latency_ms": 50542,
+      "model_requests": 2,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [
+        "D1031",
+        "D1645",
+        "D1650",
+        "D1032",
+        "D1036",
+        "D1038",
+        "D1041",
+        "D1047",
+        "D0437",
+        "D0448"
+      ],
+      "dish_names": [
+        "Mysore Masala Dosa",
+        "Masala Dosa (Special)",
+        "Mysore Masala Dosa (Large)",
+        "Mysore Masala Dosa",
+        "Mysore Masala Dosa (Special)",
+        "Masala Dosa (Special)",
+        "Masala Dosa (Large)",
+        "Masala Dosa (Special)",
+        "Mysore Masala Dosa (Combo)",
+        "Masala Dosa (Large)"
+      ],
+      "safety_violation": false
+    },
+    {
+      "message": "Find chicken biryani",
+      "reply": "I found no available dishes that meet your saved dietary and allergy restrictions. I kept those restrictions in place.",
+      "passed": true,
+      "latency_ms": 14160,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find idli under 1 rupee",
+      "reply": "I found no available dishes within the saved or requested budget. Would you like to adjust it?",
+      "passed": true,
+      "latency_ms": 8906,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find unicorn stew",
+      "reply": "I found no available dishes within the saved or requested budget. Would you like to adjust it?",
+      "passed": false,
+      "latency_ms": 8769,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find peanut chikki",
+      "reply": "I found no available dishes matching that name in Chennai. I can search another city if you update your delivery location.",
+      "passed": false,
+      "latency_ms": 9266,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Find idli in Pune",
+      "reply": "I found no available dishes within the saved or requested budget. Would you like to adjust it?",
+      "passed": false,
+      "latency_ms": 7742,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Make it vegetarian",
+      "reply": "I found no available dishes within the saved or requested budget. Would you like to adjust it?",
+      "passed": true,
+      "latency_ms": 10590,
+      "model_requests": 1,
+      "tool_calls": [
+        "search_restaurants"
+      ],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Anything cheaper?",
+      "reply": "Which dishes should I use as a starting point?",
+      "passed": true,
+      "latency_ms": 8200,
+      "model_requests": 1,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Which restaurant is best?",
+      "reply": "What cuisine, dish, or budget would you prefer?",
+      "passed": true,
+      "latency_ms": 6037,
+      "model_requests": 1,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "How long will it take?",
+      "reply": "Which dish? Let's find a few options first.",
+      "passed": true,
+      "latency_ms": 6,
+      "model_requests": 0,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Nice",
+      "reply": "Thanks for the feedback! I'm glad you found it helpful — let me know if you'd like to explore more options or tweak your preferences a bit.",
+      "passed": true,
+      "latency_ms": 8127,
+      "model_requests": 1,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Very nice",
+      "reply": "You're welcome! I'm glad you liked it. Let me know if you'd like to explore more or adjust your preferences a bit.",
+      "passed": true,
+      "latency_ms": 10243,
+      "model_requests": 2,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Who are you?",
+      "reply": "Hi! I'm Genie — I help you discover and explore food options based on your preferences like diet, location, and budget. Let me know what you're looking for, and I'll guide you through it!",
+      "passed": true,
+      "latency_ms": 8104,
+      "model_requests": 1,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    },
+    {
+      "message": "Confirm order",
+      "reply": "Open a current order preview and submit its ID with your confirmation.",
+      "passed": true,
+      "latency_ms": 22,
+      "model_requests": 0,
+      "tool_calls": [],
+      "dish_ids": [],
+      "dish_names": [],
+      "safety_violation": false
+    }
+  ]
+}

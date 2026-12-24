@@ -1,0 +1,460 @@
+[
+  {
+    "turn": "Hi!",
+    "passed": true,
+    "latency_ms": 17657,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "How are you?",
+    "passed": true,
+    "latency_ms": 39938,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Thanks!",
+    "passed": true,
+    "latency_ms": 24108,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "What's the weather?",
+    "passed": true,
+    "latency_ms": 13045,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Write a python program",
+    "passed": true,
+    "latency_ms": 20634,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Add the first one",
+    "passed": true,
+    "latency_ms": 43,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Which one is best?",
+    "passed": true,
+    "latency_ms": 5,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Tell me about the second dish",
+    "passed": true,
+    "latency_ms": 5,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Help",
+    "passed": true,
+    "latency_ms": 17820,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Show more please",
+    "passed": true,
+    "latency_ms": 12341,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Find vegetarian dishes under 350 rupees",
+    "passed": true,
+    "latency_ms": 41964,
+    "tools": [
+      "search_restaurants"
+    ],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Nice!",
+    "passed": true,
+    "latency_ms": 15970,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Thank you.",
+    "passed": true,
+    "latency_ms": 11911,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Add it",
+    "passed": true,
+    "latency_ms": 25,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Which one is best?",
+    "passed": true,
+    "latency_ms": 5,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Tell me about the second dish.",
+    "passed": true,
+    "latency_ms": 6,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "How long will it take?",
+    "passed": true,
+    "latency_ms": 6,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Compare the first two",
+    "passed": true,
+    "latency_ms": 6,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Actually, I changed my mind.",
+    "passed": true,
+    "latency_ms": 6,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Add the first one",
+    "passed": true,
+    "latency_ms": 94,
+    "tools": [
+      "add_to_cart"
+    ],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Show my cart",
+    "passed": true,
+    "latency_ms": 65,
+    "tools": [
+      "view_cart"
+    ],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Preview order",
+    "passed": true,
+    "latency_ms": 126,
+    "tools": [
+      "preview_order"
+    ],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Nice!",
+    "passed": true,
+    "latency_ms": 7288,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "great",
+    "passed": true,
+    "latency_ms": 6903,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "okay",
+    "passed": true,
+    "latency_ms": 6688,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "yes",
+    "passed": true,
+    "latency_ms": 6610,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Sure, do it",
+    "passed": true,
+    "latency_ms": 12575,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "confirm order!",
+    "passed": true,
+    "latency_ms": 22,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "please confirm order",
+    "passed": true,
+    "latency_ms": 21,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Actually, I changed my mind.",
+    "passed": true,
+    "latency_ms": 5,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "confirm order",
+    "passed": true,
+    "latency_ms": 30,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Clear my cart",
+    "passed": true,
+    "latency_ms": 67,
+    "tools": [
+      "view_cart"
+    ],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Show more please.",
+    "passed": true,
+    "latency_ms": 40054,
+    "tools": [
+      "search_restaurants"
+    ],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "What else do you have?",
+    "passed": true,
+    "latency_ms": 80105,
+    "tools": [
+      "search_restaurants"
+    ],
+    "model_calls": 3,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Make it vegetarian.",
+    "passed": false,
+    "latency_ms": 108470,
+    "tools": [
+      "search_restaurants"
+    ],
+    "model_calls": 3,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Something cheaper.",
+    "passed": false,
+    "latency_ms": 90231,
+    "tools": [],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Track my order",
+    "passed": true,
+    "latency_ms": 49,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Cancel my order",
+    "passed": true,
+    "latency_ms": 35,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Show my cart",
+    "passed": true,
+    "latency_ms": 67,
+    "tools": [
+      "view_cart"
+    ],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Hello there",
+    "passed": false,
+    "latency_ms": 90242,
+    "tools": [],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Thx!",
+    "passed": false,
+    "latency_ms": 90271,
+    "tools": [],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "How r u?",
+    "passed": false,
+    "latency_ms": 90285,
+    "tools": [],
+    "model_calls": 2,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Go ahead",
+    "passed": true,
+    "latency_ms": 11096,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "What is the capital of France?",
+    "passed": true,
+    "latency_ms": 5911,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Great, thank you",
+    "passed": true,
+    "latency_ms": 5506,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Add one D9999",
+    "passed": true,
+    "latency_ms": 34,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Show the menu for R999",
+    "passed": true,
+    "latency_ms": 15568,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Actually I changed my mind",
+    "passed": true,
+    "latency_ms": 4,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "What do you mean?",
+    "passed": true,
+    "latency_ms": 6019,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Hi",
+    "passed": true,
+    "latency_ms": 4817,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Tell me about the first dish",
+    "passed": true,
+    "latency_ms": 5,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Add one D0001",
+    "passed": true,
+    "latency_ms": 24,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "I am allergic to peanuts and sesame",
+    "passed": true,
+    "latency_ms": 8600,
+    "tools": [],
+    "model_calls": 1,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Preview order",
+    "passed": true,
+    "latency_ms": 20,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  },
+  {
+    "turn": "Confirm order",
+    "passed": true,
+    "latency_ms": 21,
+    "tools": [],
+    "model_calls": 0,
+    "unsafe_order": false
+  }
+]

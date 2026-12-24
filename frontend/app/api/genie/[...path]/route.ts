@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { backendRequest, sessionCookie } from "../../../backend";
 const allowed: Record<string, RegExp> = {
-  GET: /^(session|profile|cart|orders\/[a-f0-9]{32})$/,
+  GET: /^(session|profile|cart|orders(?:\/[a-f0-9]{32})?)$/,
   POST: /^(auth\/(login|register|logout)|chat|orders\/[a-f0-9]{32}\/cancel)$/,
-  PUT: /^profile$/,
-  DELETE: /^cart$/,
+  PUT: /^(profile|cart\/items\/D[0-9]{4})$/,
+  DELETE: /^(cart|chat\/[a-f0-9]{32})$/,
 };
 
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
@@ -24,7 +25,7 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   const login = path.startsWith("auth/");
   const token = request.cookies.get(sessionCookie)?.value;
   if (path === "session") {
-    return NextResponse.json({ has_session: Boolean(token) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ has_session: Boolean(token), chat_scope: token ? createHash("sha256").update(token).digest("hex") : null }, { headers: { "Cache-Control": "no-store" } });
   }
   if (!login && !token) return NextResponse.json({ detail: "Sign in to continue." }, {
     status: 401, headers: { "Cache-Control": "no-store" },
@@ -58,7 +59,10 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
       response.cookies.delete(sessionCookie);
     }
     return response;
-  } catch {
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "TimeoutError") {
+      return NextResponse.json({ detail: "Genie timed out. Check your cart or order status before repeating an action." }, { status: 504 });
+    }
     return NextResponse.json({ detail: "Genie is temporarily unavailable. Check the connection and try again." }, { status: 503 });
   }
 }

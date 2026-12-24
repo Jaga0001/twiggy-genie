@@ -91,6 +91,11 @@ def add(body: schemas.Add, user_id: int = Depends(user)):
     return services.add_to_cart(user_id, body)
 
 
+@app.put("/cart/items/{dish_id}")
+def set_quantity(dish_id: schemas.DishID, body: schemas.CartQuantity, user_id: int = Depends(user)):
+    return services.set_cart_quantity(user_id, dish_id, body.quantity)
+
+
 @app.get("/cart")
 def cart(user_id: int = Depends(user)):
     return services.view_cart(user_id)
@@ -116,6 +121,11 @@ def confirm(preview_id: schemas.OpaqueID, body: schemas.Confirm, user_id: int = 
 @app.post("/orders")
 def place(body: schemas.PreviewID, user_id: int = Depends(user)):
     return services.place_order(user_id, body)
+
+
+@app.get("/orders")
+def orders(user_id: int = Depends(user)):
+    return services.list_orders(user_id)
 
 
 @app.get("/orders/{order_id}")

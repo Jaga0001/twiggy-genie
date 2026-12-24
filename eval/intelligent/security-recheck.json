@@ -1,0 +1,17 @@
+{
+  "checks": {
+    "conversation_isolation": true,
+    "high_value_catalog_result": false,
+    "mixed_unsupported_allergy_fails_closed": true
+  },
+  "evidence": {
+    "supplemental_request": "order 10 paneer biryanis for the office",
+    "discovery": "I found no available dishes: that dish is listed for this city, but no matching serving is currently available.",
+    "city": "Chennai",
+    "discovery_tools": [
+      "search_restaurants"
+    ],
+    "discovery_ms": 19234,
+    "mixed_allergy_reply": "Which dietary, allergy, or budget constraints should I apply?"
+  }
+}

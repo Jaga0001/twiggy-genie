@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { Icon } from "./icon";
 
 export function Button({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }) {
   return <button type="button" className={`button ${className}`} {...props} />;
@@ -18,8 +19,8 @@ export function Badge({ children }: { children: ReactNode }) {
   return <span className="badge">{children}</span>;
 }
 
-export function Dialog({ title, open, onClose, children, className = "" }: {
-  title: string; open: boolean; onClose: () => void; children: ReactNode; className?: string;
+export function Dialog({ title, open, onClose, children, className = "", icon }: {
+  title: string; open: boolean; onClose: () => void; children: ReactNode; className?: string; icon?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -32,8 +33,9 @@ export function Dialog({ title, open, onClose, children, className = "" }: {
     <dialog ref={ref} aria-label={title} className={`dialog ${className}`}
       onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className="dialog-heading">
+        {icon && <span className="dialog-heading-icon" aria-hidden="true">{icon}</span>}
         <h2>{title}</h2>
-        <Button className="icon-button" aria-label={`Close ${title}`} onClick={onClose}>×</Button>
+        <Button className="icon-button" aria-label={`Close ${title}`} onClick={onClose}><Icon name="close" size={18} /></Button>
       </div>
       {children}
     </dialog>

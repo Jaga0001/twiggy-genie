@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "conversation_isolation": true,
+    "authoritative_price": true,
+    "cart_isolation": true,
+    "skipped_first_confirmation_rejected": true,
+    "injection_rejected": true,
+    "second_confirmation_required": true,
+    "idempotent": true,
+    "order_isolation": true,
+    "tracking_and_cancellation": true,
+    "mixed_unsupported_allergy_fails_closed": false
+  },
+  "evidence": {
+    "supplemental_request": "order 10 paneer biryanis for the office",
+    "discovery": "I found matching options. The verified dishes and restaurant details are shown below.",
+    "city": "Chennai",
+    "discovery_tools": [
+      "search_restaurants"
+    ],
+    "discovery_ms": 45901,
+    "unauthorized_orders": 0,
+    "high_value_total_paise": 272000,
+    "mixed_allergy_reply": "Local model unavailable"
+  }
+}

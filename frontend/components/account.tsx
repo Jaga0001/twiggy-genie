@@ -2,10 +2,11 @@
 
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { api, ApiError, type Profile } from "./genie-api";
+import { api, ApiError, deliveryLocation, type Profile } from "./genie-api";
 import { Button, ErrorState, Input } from "./ui";
+import { Icon } from "./icon";
 
-const cities = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
+export const SUPPORTED_CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
 const allergens = [
   ["dairy", "Dairy"], ["egg", "Egg"], ["gluten", "Gluten"], ["peanut", "Peanuts"],
   ["shellfish", "Shellfish"], ["soy", "Soy"], ["tree_nut", "Tree nuts"],
@@ -63,29 +64,24 @@ export function AccountForm({ onSuccess, initialRegister = false, alternateHref 
   </form>;
 }
 
-export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, disabled = false }: {
+export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, onChangeLocation, disabled = false }: {
   profile: Profile; onSave: (profile: Profile) => void; onSignOut: () => Promise<void>;
-  onSessionEnded: () => void; disabled?: boolean;
+  onSessionEnded: () => void; onChangeLocation?: () => void; disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [locating, setLocating] = useState(false);
   const [city, setCity] = useState(profile.city);
-  const [latitudeText, setLatitude] = useState(String(profile.latitude ?? ""));
-  const [longitudeText, setLongitude] = useState(String(profile.longitude ?? ""));
+  const [location, setLocation] = useState({ latitude: profile.latitude, longitude: profile.longitude });
   const fields = useId();
   const savedAllergens = profile.allergens.filter(value => !allergens.some(([key]) => key === value));
+  const unavailable = busy || disabled || locating;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || disabled) return;
+    if (busy || disabled || locating) return;
     const data = new FormData(event.currentTarget);
-    const number = (key: string) => data.get(key) === "" ? null : Number(data.get(key));
-    const latitude = number("latitude");
-    const longitude = number("longitude");
-    if ((latitude === null) !== (longitude === null)) {
-      setError("Enter both coordinates or leave both blank.");
-      return;
-    }
-    const budget = number("budget");
+    const budgetInput = data.get("budget");
+    const budget = budgetInput === "" ? null : Number(budgetInput);
     const paise = budget === null ? null : Math.round(budget * 100);
     if (paise !== null && (!Number.isSafeInteger(paise) || paise < 1)) {
       setError("Enter a positive budget with up to two decimal places.");
@@ -95,7 +91,8 @@ export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, disabl
     setError("");
     try {
       const updated = await api<Profile>("profile", "PUT", {
-        city: data.get("city"), diet: data.get("diet"), latitude, longitude,
+        city: data.get("city"), diet: data.get("diet"),
+        ...(onChangeLocation ? { latitude: profile.latitude, longitude: profile.longitude } : location),
         budget_paise: paise,
         allergens: data.getAll("allergen"),
       });
@@ -106,44 +103,94 @@ export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, disabl
     } finally { setBusy(false); }
   }
 
-  return <form className="settings-form" onSubmit={submit} aria-busy={busy}>
-    <div className="settings-field"><label htmlFor={`${fields}-city`}>Delivery city</label>
-    <select id={`${fields}-city`} className="input" name="city" value={city} onChange={event => {
-      setCity(event.target.value);
-      setLatitude("");
-      setLongitude("");
-    }}>
-      <option value="">Choose a city</option>
-      {profile.city && !cities.includes(profile.city) && <option value={profile.city}>{profile.city} (saved)</option>}
-      {cities.map(city => <option key={city}>{city}</option>)}
-    </select></div>
-    <div className="settings-field"><label htmlFor={`${fields}-diet`}>Diet</label>
-    <select id={`${fields}-diet`} className="input" name="diet" defaultValue={profile.diet}>
-      <option value="any">Any diet</option><option value="vegetarian">Vegetarian</option><option value="jain">Jain</option>
-    </select></div>
-    <fieldset className="profile-allergens">
-      <legend>Known food allergies</legend>
-      <p>Genie uses these as safety restrictions for recommendations and orders.</p>
-      <div className="allergen-choices">
-        {[...allergens, ...savedAllergens.map(value => [value, `${value} (saved)`])].map(([value, label]) =>
-          <label key={value}><input type="checkbox" name="allergen" value={value}
-            defaultChecked={profile.allergens.includes(value)} />{label}</label>)}
+  async function requestLocation() {
+    setLocating(true);
+    setError("");
+    try {
+      setLocation(await deliveryLocation());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not get your location.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  return <form className="settings-form profile-settings-form" onSubmit={submit} aria-busy={busy}>
+    <section className="profile-settings-section" aria-labelledby={`${fields}-location-title`}>
+      <h3 id={`${fields}-location-title`}><span><Icon name="location" size={17} /></span>Delivery location</h3>
+      {onChangeLocation ? <>
+        <input type="hidden" name="city" value={profile.city} />
+        <div className="profile-location-card">
+          <span className="profile-location-mark"><Icon name="location" size={19} /></span>
+          <div className="profile-location-copy"><small>Delivering to</small><strong>{profile.city || "Choose a city"}</strong>
+            <p>{profile.latitude !== null && profile.longitude !== null ? "Precise delivery location saved" : "City selected; precise location can be added when needed"}</p>
+          </div>
+          <Button className="profile-location-change" disabled={unavailable} onClick={onChangeLocation}>Change</Button>
+        </div>
+      </> : <>
+        <label className="profile-city-label" htmlFor={`${fields}-city`}>Delivery city</label>
+        <select id={`${fields}-city`} className="input" name="city" value={city} disabled={unavailable} onChange={event => {
+          setCity(event.target.value);
+          setLocation({ latitude: null, longitude: null });
+        }}>
+          <option value="">Choose a city</option>
+          {profile.city && !SUPPORTED_CITIES.includes(profile.city) && <option value={profile.city}>{profile.city} (saved)</option>}
+          {SUPPORTED_CITIES.map(city => <option key={city} value={city}>{city}</option>)}
+        </select>
+        <Button className="profile-location-change" disabled={unavailable} onClick={() => void requestLocation()}>
+          <Icon name="location" size={16} />{locating ? "Getting location..." : "Use my location"}
+        </Button>
+        <small className="profile-location-hint" role="status">{location.latitude !== null && location.longitude !== null
+          ? "Delivery location selected. Save preferences to keep it."
+          : "Share your location to estimate delivery times."}</small>
+      </>}
+    </section>
+
+    <section className="profile-settings-section" aria-labelledby={`${fields}-diet-title`}>
+      <h3 id={`${fields}-diet-title`}><span><Icon name="leaf" size={17} /></span>Diet preferences</h3>
+      <fieldset className="profile-diet" disabled={unavailable}>
+        <legend className="profile-sr-only">Choose a dietary preference</legend>
+        {[["any", "Any diet"], ["vegetarian", "Vegetarian"], ["jain", "Jain"]].map(([value, label]) =>
+          <label key={value}><input type="radio" name="diet" value={value} defaultChecked={profile.diet === value} />
+            <span>{label}</span></label>)}
+      </fieldset>
+    </section>
+
+    <section className="profile-settings-section" aria-labelledby={`${fields}-allergy-title`}>
+      <h3 id={`${fields}-allergy-title`}><span><Icon name="safety" size={17} /></span>Food allergies</h3>
+      <p className="profile-section-copy">Selected allergies stay active as safety restrictions for recommendations and orders.</p>
+      <fieldset className="profile-allergens" disabled={unavailable}>
+        <legend className="profile-sr-only">Known food allergies</legend>
+        <div className="allergen-choices">
+          {[...allergens, ...savedAllergens.map(value => [value, `${value} (saved)`])].map(([value, label]) =>
+            <label key={value}><input type="checkbox" name="allergen" value={value}
+              defaultChecked={profile.allergens.includes(value)} /><span>{label}</span></label>)}
+        </div>
+      </fieldset>
+    </section>
+
+    <section className="profile-settings-section profile-budget-section" aria-labelledby={`${fields}-budget-title`}>
+      <h3 id={`${fields}-budget-title`}><span><Icon name="wallet" size={17} /></span>Meal budget</h3>
+      <label className="profile-budget-label" htmlFor={`${fields}-budget`}>Budget per order</label>
+      <div className="profile-budget-input"><span aria-hidden="true">₹</span><Input id={`${fields}-budget`} name="budget" type="number"
+        min=".01" step=".01" disabled={unavailable} aria-describedby={`${fields}-budget-help`}
+        defaultValue={profile.budget_paise === null ? "" : profile.budget_paise / 100} /></div>
+      <small id={`${fields}-budget-help`}>Optional. Leave this empty if you do not have a preferred spend.</small>
+    </section>
+
+    <footer className="profile-form-footer">
+      {error && <ErrorState message={error} />}
+      <Button className="action profile-save" type="submit" disabled={unavailable}>
+        {busy ? "Saving preferences..." : "Save Preferences"}
+      </Button>
+      <div className="profile-signout">
+        <p>Account access</p>
+        <Button className="profile-signout-button" disabled={unavailable} onClick={async () => {
+          setBusy(true);
+          setError("");
+          try { await onSignOut(); } catch { setError("Could not sign out. Try again."); } finally { setBusy(false); }
+        }}>Sign Out</Button>
       </div>
-    </fieldset>
-    <label>Meal budget in rupees <Input name="budget" type="number" min=".01" step=".01"
-      defaultValue={profile.budget_paise === null ? "" : profile.budget_paise / 100} /></label>
-    <div className="coordinates">
-      <label>Latitude <Input name="latitude" type="number" min="-90" max="90" step="any"
-        value={latitudeText} onChange={event => setLatitude(event.target.value)} /></label>
-      <label>Longitude <Input name="longitude" type="number" min="-180" max="180" step="any"
-        value={longitudeText} onChange={event => setLongitude(event.target.value)} /></label>
-    </div>
-    <small>Save delivery coordinates for arrival estimates and checkout.</small>
-    {error && <ErrorState message={error} />}
-    <Button className="action" type="submit" disabled={busy || disabled}>{busy ? "Working…" : "Save preferences"}</Button>
-    <Button disabled={busy || disabled} onClick={async () => {
-      setBusy(true);
-      try { await onSignOut(); } catch { setError("Could not sign out. Try again."); } finally { setBusy(false); }
-    }}>Sign out</Button>
+    </footer>
   </form>;
 }

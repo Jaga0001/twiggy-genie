@@ -12,12 +12,14 @@ After registration or login, click **Authorize** in Swagger at `/docs` and paste
 | POST /restaurants/search | city, cuisine, diet, budget_paise, open_only |
 | GET /restaurants/{restaurant_id}/menu | Original dish records |
 | POST /cart/items | dish_id and positive quantity |
+| PUT /cart/items/{dish_id} | Set the quantity of an existing line to 1-99, or 0 to remove it. Returns the current cart. |
 | GET /cart | Cart and totals in paise |
 | DELETE /cart | Clears the cart and invalidates exposed quotes |
 | POST /order-previews | Quote with expiry and high-value requirement |
 | POST /order-previews/{preview_id}/confirm | preview_id, password, accept=true, and accept_high_value=true when required |
 | POST /orders | preview_id |
-| GET /orders/{order_id} | Status, ETA, and history |
+| GET /orders | Account order history, newest first, with order IDs, placement timestamps, persisted status, item summaries and total paise |
+| GET /orders/{order_id} | Saved cart and totals, placement timestamp, status, ETA, and status timeline |
 | POST /orders/{order_id}/cancel | Cancel before preparation |
 
 Provide delivery coordinates in the profile before previewing. Session tokens expire after one hour. An unknown or foreign order or preview returns 404. A stale preview, expired preview, or ineligible cancellation returns 409.
@@ -46,4 +48,6 @@ Render `order_preview.items`, currency, `total_paise`, and `expires_at` before o
 
 Responses include `conversation_id`, `assistant_response`, `restaurants`, `dishes`, `cart`, `order_preview`, `confirmation_required`, `order`, `error`, and `tools_executed`. Errors within a turn return the conversation ID and a safe message. Authentication, invalid bodies, unknown conversations, concurrent turns, and capacity errors use normal HTTP status codes. The UI should render catalog strings as text and format integer paise as INR.
 
-Examples of supported follow-ups include “show the menu for R001”, “make it two”, “view my cart”, “another option”, “track my order”, and “cancel order <order_id>”. Configure the user's profile before requesting an ETA or preview.
+Examples of supported follow-ups include “show the menu for Masala Kitchen 17”, “make it two”, “view my cart”, “another option”, “track my order”, and “cancel order <order_id>”. Configure the user's profile before requesting an ETA or preview.
+
+For local evaluation, authenticated callers can use `POST /chat?metrics=true`. The response includes model request attempts, available Ollama input/output token counts, total and load duration in nanoseconds, and the number of validated successful MCP results. The counters contain no prompt or credential data.

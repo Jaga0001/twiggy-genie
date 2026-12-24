@@ -1,0 +1,404 @@
+{
+  "generatedAt": "2026-12-24T09:28:57.469Z",
+  "totalDishes": 3000,
+  "uniqueNormalizedCategories": 46,
+  "uniqueRawDishNames": 230,
+  "duplicateNameRows": 2770,
+  "cuisineLabels": [
+    "Biryani",
+    "Chinese",
+    "Desserts",
+    "Healthy",
+    "North Indian",
+    "Seafood",
+    "South Indian",
+    "Street Food"
+  ],
+  "imageCategories": [
+    {
+      "name": "aloo paratha",
+      "dishes": 45,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "dish-paratha.webp"
+    },
+    {
+      "name": "bhel puri",
+      "dishes": 64,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "commons-bhel-puri.webp"
+    },
+    {
+      "name": "butter chicken",
+      "dishes": 44,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-butter-chicken.webp"
+    },
+    {
+      "name": "chettinad chicken",
+      "dishes": 62,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "commons-chettinad-chicken.webp"
+    },
+    {
+      "name": "chicken kathi roll",
+      "dishes": 62,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "commons-chicken-roll.webp"
+    },
+    {
+      "name": "chilli paneer",
+      "dishes": 63,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": null
+    },
+    {
+      "name": "chocolate brownie",
+      "dishes": 63,
+      "cuisines": [
+        "Desserts"
+      ],
+      "mappedImage": "commons-brownie.webp"
+    },
+    {
+      "name": "chole bhature",
+      "dishes": 47,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-chole-bhature.webp"
+    },
+    {
+      "name": "crab masala",
+      "dishes": 99,
+      "cuisines": [
+        "Seafood"
+      ],
+      "mappedImage": "commons-crab-masala.webp"
+    },
+    {
+      "name": "dabeli",
+      "dishes": 62,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "commons-dabeli.webp"
+    },
+    {
+      "name": "dal makhani",
+      "dishes": 49,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-dal-makhani.webp"
+    },
+    {
+      "name": "egg biryani",
+      "dishes": 69,
+      "cuisines": [
+        "Biryani"
+      ],
+      "mappedImage": "commons-egg-biryani.webp"
+    },
+    {
+      "name": "egg fried rice",
+      "dishes": 61,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": "commons-egg-fried-rice.webp"
+    },
+    {
+      "name": "fish fry",
+      "dishes": 93,
+      "cuisines": [
+        "Seafood"
+      ],
+      "mappedImage": "commons-fish-fry.webp"
+    },
+    {
+      "name": "fruit custard",
+      "dishes": 63,
+      "cuisines": [
+        "Desserts"
+      ],
+      "mappedImage": "commons-fruit-custard.webp"
+    },
+    {
+      "name": "grilled chicken bowl",
+      "dishes": 78,
+      "cuisines": [
+        "Healthy"
+      ],
+      "mappedImage": null
+    },
+    {
+      "name": "gulab jamun",
+      "dishes": 71,
+      "cuisines": [
+        "Desserts"
+      ],
+      "mappedImage": "dish-jamun.webp"
+    },
+    {
+      "name": "hyderabadi chicken biryani",
+      "dishes": 73,
+      "cuisines": [
+        "Biryani"
+      ],
+      "mappedImage": "commons-chicken-biryani.webp"
+    },
+    {
+      "name": "idli sambar",
+      "dishes": 62,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "commons-idli-sambar.webp"
+    },
+    {
+      "name": "jeera rice",
+      "dishes": 50,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-jeera-rice.webp"
+    },
+    {
+      "name": "kadai paneer",
+      "dishes": 48,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-paneer-curry.webp"
+    },
+    {
+      "name": "kung pao chicken",
+      "dishes": 61,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": "commons-kung-pao-chicken.webp"
+    },
+    {
+      "name": "lemon rice",
+      "dishes": 63,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "commons-lemon-rice.webp"
+    },
+    {
+      "name": "masala dosa",
+      "dishes": 66,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "idea-dosa.webp"
+    },
+    {
+      "name": "medu vada",
+      "dishes": 63,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "commons-medu-vada.webp"
+    },
+    {
+      "name": "millet khichdi",
+      "dishes": 76,
+      "cuisines": [
+        "Healthy"
+      ],
+      "mappedImage": "commons-millet-khichdi.webp"
+    },
+    {
+      "name": "mutton biryani",
+      "dishes": 68,
+      "cuisines": [
+        "Biryani"
+      ],
+      "mappedImage": "commons-mutton-biryani.webp"
+    },
+    {
+      "name": "mysore masala dosa",
+      "dishes": 67,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "idea-dosa.webp"
+    },
+    {
+      "name": "paneer biryani",
+      "dishes": 68,
+      "cuisines": [
+        "Biryani"
+      ],
+      "mappedImage": "genie-bowl.webp"
+    },
+    {
+      "name": "paneer butter masala",
+      "dishes": 49,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-paneer-curry.webp"
+    },
+    {
+      "name": "paneer tikka salad",
+      "dishes": 74,
+      "cuisines": [
+        "Healthy"
+      ],
+      "mappedImage": null
+    },
+    {
+      "name": "pani puri",
+      "dishes": 61,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "commons-pani-puri.webp"
+    },
+    {
+      "name": "pav bhaji",
+      "dishes": 64,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "idea-street.webp"
+    },
+    {
+      "name": "peanut chikki",
+      "dishes": 60,
+      "cuisines": [
+        "Desserts"
+      ],
+      "mappedImage": "dish-chikki.webp"
+    },
+    {
+      "name": "prawn curry",
+      "dishes": 92,
+      "cuisines": [
+        "Seafood"
+      ],
+      "mappedImage": "commons-prawn-curry.webp"
+    },
+    {
+      "name": "quinoa salad",
+      "dishes": 73,
+      "cuisines": [
+        "Healthy"
+      ],
+      "mappedImage": null
+    },
+    {
+      "name": "rasmalai",
+      "dishes": 68,
+      "cuisines": [
+        "Desserts"
+      ],
+      "mappedImage": "commons-rasmalai.webp"
+    },
+    {
+      "name": "rava upma",
+      "dishes": 67,
+      "cuisines": [
+        "South Indian"
+      ],
+      "mappedImage": "dish-upma.webp"
+    },
+    {
+      "name": "rogan josh",
+      "dishes": 43,
+      "cuisines": [
+        "North Indian"
+      ],
+      "mappedImage": "commons-rogan-josh.webp"
+    },
+    {
+      "name": "schezwan fried rice",
+      "dishes": 62,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": "commons-schezwan-rice.webp"
+    },
+    {
+      "name": "sprouts chaat",
+      "dishes": 74,
+      "cuisines": [
+        "Healthy"
+      ],
+      "mappedImage": null
+    },
+    {
+      "name": "vada pav",
+      "dishes": 62,
+      "cuisines": [
+        "Street Food"
+      ],
+      "mappedImage": "commons-vada-pav.webp"
+    },
+    {
+      "name": "veg dum biryani",
+      "dishes": 72,
+      "cuisines": [
+        "Biryani"
+      ],
+      "mappedImage": "commons-veg-biryani.webp"
+    },
+    {
+      "name": "veg hakka noodles",
+      "dishes": 63,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": "dish-noodles.webp"
+    },
+    {
+      "name": "veg manchurian",
+      "dishes": 65,
+      "cuisines": [
+        "Chinese"
+      ],
+      "mappedImage": "dish-manchurian.webp"
+    },
+    {
+      "name": "veg thali (coastal)",
+      "dishes": 91,
+      "cuisines": [
+        "Seafood"
+      ],
+      "mappedImage": "idea-thali.webp"
+    }
+  ],
+  "reusableImageCount": 39,
+  "exactMatches": 546,
+  "categoryLevelMatches": 2092,
+  "unmatchedDishes": 362,
+  "unmatchedCategories": [
+    "chilli paneer",
+    "grilled chicken bowl",
+    "paneer tikka salad",
+    "quinoa salad",
+    "sprouts chaat"
+  ],
+  "placeholderUsage": 362,
+  "dietaryClassificationMismatches": 0,
+  "mappedImageStorageBytes": 3029068,
+  "coveredCategories": 41,
+  "categoryCoveragePercentage": 89.1,
+  "attributionEntries": 39
+}

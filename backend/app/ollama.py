@@ -1,10 +1,14 @@
 import ipaddress
 import os
 import re
+from contextvars import ContextVar
 
 import anyio
 import httpx
 from pydantic import BaseModel, Field
+
+
+model_metrics: ContextVar[dict | None] = ContextVar("model_metrics", default=None)
 
 
 class OllamaError(Exception):
@@ -54,11 +58,20 @@ class Ollama:
     async def request(self, path, body=None):
         async with httpx.AsyncClient(base_url=self.url, trust_env=False, timeout=self.timeout) as client:
             for attempt in range(2):
+                metrics = model_metrics.get() if path == "/api/chat" else None
+                if metrics is not None:
+                    metrics["model_requests"] += 1
                 try:
                     with anyio.fail_after(self.timeout):
                         response = await client.request("GET" if body is None else "POST", path, json=body)
                         response.raise_for_status()
-                        return response.json()
+                        result = response.json()
+                        if metrics is not None and isinstance(result, dict):
+                            for field in ("prompt_eval_count", "eval_count", "total_duration", "load_duration"):
+                                value = result.get(field)
+                                if isinstance(value, int):
+                                    metrics[field] = (metrics[field] or 0) + value
+                        return result
                 except (httpx.TransportError, TimeoutError):
                     pass
                 except httpx.HTTPStatusError as error:

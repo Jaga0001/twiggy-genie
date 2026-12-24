@@ -1,5 +1,7 @@
 import math
 import os
+import re
+from functools import lru_cache
 import time
 from uuid import uuid4
 
@@ -9,11 +11,40 @@ from sqlalchemy import select
 from app.auth import matches
 from app.guardrails import check_budget, check_dish
 from app.models import Cart, CartItem, Dish, Order, OrderItem, Preference, Preview, Restaurant, Session, StatusEvent, User
-from app.schemas import Profile, Search
+from app.schemas import CartView, Profile, Search
 
 STATES = ("Confirmed", "Preparing", "Out for delivery", "Delivered")
 HIGH_VALUE = 200_000
 DESSERT_NAMES = ("brownie", "fruit custard", "gulab jamun", "peanut chikki", "rasmalai")
+
+
+def food_words(value):
+    value = value.casefold()
+    return re.sub(r"\bbiriyani\b", "biryani", re.sub(r"\bidly\b", "idli", value))
+
+
+@lru_cache(maxsize=1)
+def catalog_name_words():
+    with Session() as db:
+        return frozenset(word for row in db.scalars(select(Dish.raw))
+                         for word in re.findall(r"[a-z]+", food_words(row["name"])))
+
+
+def is_catalog_venue(value):
+    with Session() as db:
+        return any(value.casefold() in venue.raw["name"].casefold() or value.upper() == venue.id
+                   for venue in db.scalars(select(Restaurant)))
+
+
+def catalog_terms(text):
+    vocabulary = catalog_name_words()
+    terms = []
+    for word in re.findall(r"[a-z]+", food_words(text)):
+        if word not in vocabulary:
+            word = word.removesuffix("s")
+        if word in vocabulary:
+            terms.append(word)
+    return terms
 
 
 def now():
@@ -80,8 +111,8 @@ def check_criteria(dish, restaurant, profile, request, quantity):
     for budget in (profile.budget_paise, request.budget_paise):
         check_budget(dish.price * quantity, budget)
     if criteria:
-        name = dish.raw["name"].casefold()
-        if criteria.dish.casefold() not in name:
+        name = food_words(dish.raw["name"])
+        if food_words(criteria.dish) not in name:
             raise HTTPException(422, "Dish does not match the requested name")
         if criteria.category == "dessert" and not any(dessert in name for dessert in DESSERT_NAMES):
             raise HTTPException(422, "Dish does not match the requested category")
@@ -107,6 +138,7 @@ def public_dish(dish, restaurant, profile):
         "id": dish.id, "restaurant_id": dish.restaurant_id, "name": dish.raw["name"],
         "price_paise": dish.price, "veg_type": dish.raw["veg_type"],
         "jain_friendly": dish.raw["jain_friendly"], "allergens": dish.raw.get("allergens"),
+        "is_available": restaurant["is_open"] is True and dish.raw.get("is_available", True) is True,
         "eta_minutes": eta(restaurant, profile, dish.raw["prep_minutes"])
         if profile.latitude is not None and restaurant["city"].casefold() == profile.city.casefold() else None,
     }
@@ -116,7 +148,10 @@ def eligible_dishes(db, profile, request, restaurants):
     if (request.criteria and request.criteria.max_eta_minutes and
             (profile.latitude is None or not profile.city or (request.city and request.city.casefold() != profile.city.casefold()))):
         raise HTTPException(422, "Set delivery coordinates in your profile")
-    for dish in db.scalars(select(Dish).where(Dish.restaurant_id.in_(restaurants)).order_by(Dish.id)):
+    query = select(Dish).where(Dish.restaurant_id.in_(restaurants))
+    if request.criteria and request.criteria.cheapest_first:
+        query = query.order_by(Dish.price)
+    for dish in db.scalars(query.order_by(Dish.id)):
         if request.criteria and dish.id in request.criteria.exclude_dish_ids:
             continue
         try:
@@ -133,18 +168,67 @@ def search_restaurants(user_id, request):
         restaurants = {row.id: row.raw for row in db.scalars(select(Restaurant).order_by(Restaurant.id))
                        if matches_restaurant(row.raw, profile, request)}
         dishes = list(eligible_dishes(db, profile, request, restaurants))
+        empty_reason = None if dishes else empty_search_reason(db, profile, request)
         candidates = {dish.restaurant_id for dish in dishes}
         matches = [row for key, row in restaurants.items() if key in candidates]
         if request.criteria is None:
-            return {"restaurants": matches}
-        # Give each matching restaurant a chance to contribute to the first page.
-        first = {}
-        for dish in dishes:
-            first.setdefault(dish.restaurant_id, dish)
-        return {"restaurants": [{key: row[key] for key in ("id", "name", "city", "cuisine")}
+            return {"restaurants": matches, "empty_reason": empty_reason}
+        if request.criteria.cheapest_first:
+            page = dishes[:10]
+            matches = [restaurants[key] for key in dict.fromkeys(row.restaurant_id for row in page)]
+        else:
+            # Give each matching restaurant a chance to contribute to the first page.
+            first = {}
+            for dish in dishes:
+                first.setdefault(dish.restaurant_id, dish)
+            page = list(first.values())[:10]
+        return {"restaurants": [{key: row[key] for key in ("id", "name", "city", "cuisine", "is_open")}
                                 for row in matches[:10]],
                 "dishes": [public_dish(dish, restaurants[dish.restaurant_id], profile)
-                           for dish in list(first.values())[:10]]}
+                           for dish in page], "empty_reason": empty_reason}
+
+
+def empty_search_reason(db, profile, request):
+    """Explain an empty result using persisted catalog rows, without relaxing restrictions."""
+    criteria = request.criteria
+    name = food_words(criteria.dish) if criteria else ""
+    rows = list(db.scalars(select(Dish).order_by(Dish.id)))
+    named = [dish for dish in rows if not name or name in food_words(dish.raw["name"])]
+    if name and not named:
+        return "not_in_catalog"
+    venues = {row.id: row.raw for row in db.scalars(select(Restaurant).order_by(Restaurant.id))}
+    city = (request.city or profile.city).casefold()
+    in_city = [dish for dish in named if not city or venues[dish.restaurant_id]["city"].casefold() == city]
+    if not in_city:
+        return "city"
+    matching = [dish for dish in in_city if matches_restaurant(venues[dish.restaurant_id], profile,
+                                                               request.model_copy(update={"open_only": False}))]
+    available = [dish for dish in matching if venues[dish.restaurant_id]["is_open"] is True
+                 and dish.raw.get("is_available", True) is True]
+    if not available:
+        return "unavailable"
+    safe = []
+    for dish in available:
+        try:
+            check_dish(dish.raw, profile.diet, profile.allergens)
+            check_dish(dish.raw, request.diet, criteria.allergens if criteria else [])
+            safe.append(dish)
+        except HTTPException:
+            pass
+    if not safe:
+        return "dietary"
+    if criteria and criteria.max_eta_minutes:
+        try:
+            safe = [dish for dish in safe if eta(venues[dish.restaurant_id], profile, dish.raw["prep_minutes"])
+                    <= criteria.max_eta_minutes]
+        except HTTPException:
+            pass
+    if request.budget_paise is not None or profile.budget_paise is not None:
+        if safe and all(any(dish.price * (criteria.quantity if criteria else 1) > budget
+                            for budget in (profile.budget_paise, request.budget_paise) if budget is not None)
+                        for dish in safe):
+            return "budget"
+    return "no_match"
 
 
 def get_menu(user_id, request):
@@ -232,6 +316,22 @@ def add_to_cart(user_id, request):
 def view_cart(user_id, request=None):
     with Session() as db:
         return quote(db, user_id)
+
+
+def set_cart_quantity(user_id, dish_id, quantity):
+    with Session.begin() as db:
+        cart = lock_cart(db, user_id)
+        item = db.get(CartItem, (user_id, dish_id))
+        if item is None and quantity:
+            raise HTTPException(404, "Cart item not found")
+        if item is not None and quantity != item.quantity:
+            if quantity:
+                item.quantity = quantity
+            else:
+                db.delete(item)
+            cart.version += 1
+            db.flush()
+        return quote(db, user_id, validate=quantity > 0)
 
 
 def clear_cart(user_id):
@@ -345,6 +445,17 @@ def advance(db, order):
         transition(db, order, STATES[index + 1], order.created + thresholds[index])
 
 
+def list_orders(user_id):
+    with Session.begin() as db:
+        orders = db.scalars(select(Order).where(Order.user_id == user_id)
+                            .order_by(Order.created.desc(), Order.id.desc()).with_for_update()).all()
+        for order in orders:
+            advance(db, order)
+        return [{"order_id": order.id, "placed_at": order.created,
+                 "total_paise": order.quote["total_paise"], "status": order.status,
+                 "items": order.quote["items"]} for order in orders]
+
+
 def track_order(user_id, request):
     with Session.begin() as db:
         order = owned(db, Order, request.order_id, user_id, lock=True)
@@ -352,6 +463,8 @@ def track_order(user_id, request):
         history = db.scalars(select(StatusEvent).where(StatusEvent.order_id == order.id)
                              .order_by(StatusEvent.timestamp, StatusEvent.id))
         return {"order_id": order.id, "status": order.status,
+                "placed_at": order.created,
+                "cart": CartView.model_validate({key: order.quote[key] for key in CartView.model_fields}).model_dump(),
                 "eta_minutes": order.quote["eta_minutes"],
                 "estimated_delivery_at": order.created + order.quote["eta_minutes"] * 60,
                 "history": [{"status": event.status, "timestamp": event.timestamp} for event in history]}
