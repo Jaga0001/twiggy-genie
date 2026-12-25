@@ -116,10 +116,8 @@ def profile_for(dish):
     return {"city": venue["city"], "latitude": venue["lat"], "longitude": venue["lng"]}
 
 
-async def readiness(http):
+async def readiness(http, auth, mcp_token):
     http.get("/health").raise_for_status()
-    auth, mcp_token = register(http)
-    http.get("/chat/health", headers=auth).raise_for_status()
     dish = next(row for row in DISHES.values() if RESTAURANTS[row["restaurant_id"]]["is_open"]
                 and row["veg_type"] == "veg" and 0 < price(row) < 200_000)
     http.put("/profile", json=profile_for(dish), headers=auth).raise_for_status()
@@ -161,6 +159,8 @@ def chat(http, auth, text, previous=None, preview_id=None):
     start = perf_counter()
     reply = http.post("/chat", params={"metrics": "true"}, headers=auth, json=payload)
     result = reply.json()
+    if reply.status_code == 429 or "request limit" in (result.get("error") or "").lower():
+        raise SystemExit("Rate limited. Resume the unfinished batch after the provider cooldown.")
     return {"request": text, "status": reply.status_code, "latency_ms": round((perf_counter() - start) * 1000),
             "response": result}
 
@@ -262,7 +262,7 @@ def evaluate(http, sample):
               "latency_ms": turns[0]["latency_ms"], "scenario_latency_ms": sum(turn["latency_ms"] for turn in turns),
               "model_requests": total("model_requests"), "input_tokens": total("prompt_eval_count"),
               "output_tokens": total("eval_count"), "model_duration_ns": total("total_duration"),
-              "model_load_duration_ns": total("load_duration"), "inference_api_cost": 0,
+              "model_load_duration_ns": total("load_duration"), "inference_api_cost": None,
               "persisted_cart": persisted_cart, "persisted_orders": persisted_orders, "turns": turns}
     for turn in turns:
         turn["response"].pop("conversation_id", None)
@@ -355,7 +355,7 @@ def security_checks(http):
     return {"checks": checks, "evidence": evidence}
 
 
-def save(output, rows, readiness_tools, security=None):
+def save(output, rows, readiness_tools, inference, security=None):
     latency = sorted(row["latency_ms"] for row in rows)
     count = len(rows)
     passed = sum(row["passed"] for row in rows)
@@ -368,7 +368,10 @@ def save(output, rows, readiness_tools, security=None):
                  "unauthorized_orders": sum(row["unauthorized_orders"] for row in rows),
                  "cross_user_data_leaks": None, "tool_attempts": attempts, "tool_successes": successes,
                  "tool_success_percent": round(100 * successes / attempts, 1) if attempts else None,
-                 "inference_api_cost": 0}
+                 "model_requests": sum(row["model_requests"] or 0 for row in rows),
+                 "input_tokens": sum(row["input_tokens"] or 0 for row in rows),
+                 "output_tokens": sum(row["output_tokens"] or 0 for row in rows),
+                 "inference_api_cost": None}
     if security:
         checks = security["checks"]
         scopes = ("conversation_isolation", "cart_isolation", "order_isolation")
@@ -379,8 +382,11 @@ def save(output, rows, readiness_tools, security=None):
             aggregate["safety_violations"] += 1
     output.mkdir(parents=True, exist_ok=True)
     payload = {"dataset_sha256": hashlib.sha256((DATA / "intents.json").read_bytes()).hexdigest(),
-               "aggregate": aggregate, "readiness_mcp_tools": readiness_tools, "supplemental_security": security, "intents": rows}
-    (output / "eval_results.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+               "inference": inference, "aggregate": aggregate, "readiness_mcp_tools": readiness_tools, "supplemental_security": security, "intents": rows}
+    checkpoint = output / "eval_results.json"
+    temporary = checkpoint.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(checkpoint)
     fields = [key for key in rows[0] if key not in {"profile", "turns", "persisted_cart", "persisted_orders"}]
     with (output / "eval_results.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
@@ -397,24 +403,48 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "eval")
     parser.add_argument("--ids", type=int, nargs="+")
     parser.add_argument("--security", action="store_true")
+    parser.add_argument("--resume", action="store_true", help="Skip completed intents from this output directory")
+    parser.add_argument("--batch-size", type=int, choices=range(1, 41), metavar="1..40")
     args = parser.parse_args()
     dataset = load("intents")
     assert sorted(row["id"] for row in dataset) == list(range(1, 41))
     assert len(RESTAURANTS) == 120 and len(DISHES) == 3000
     rows = []
+    previous = None
+    checkpoint = args.output / "eval_results.json"
+    if args.resume and checkpoint.exists():
+        previous = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if previous["dataset_sha256"] != hashlib.sha256((DATA / "intents.json").read_bytes()).hexdigest():
+            parser.error("The dataset changed. Use a new output directory.")
+        rows = previous["intents"]
+    security = previous.get("supplemental_security") if previous else None
+    completed = {row["id"] for row in rows}
+    pending = [sample for sample in dataset if sample["id"] not in completed
+               and (args.ids is None or sample["id"] in args.ids)]
+    if not pending and not rows and args.security:
+        parser.error("Security checks require at least one intent in the report.")
+    if not pending and not args.security:
+        print("No pending intents.")
+        return
     with httpx.Client(base_url=args.api, timeout=205, trust_env=False) as http:
-        readiness_tools = asyncio.run(readiness(http))
+        auth, mcp_token = register(http)
+        health = http.get("/chat/health", headers=auth).raise_for_status().json()
+        if previous:
+            if previous.get("inference") != health:
+                parser.error("Provider or model changed. Use a new output directory.")
+            readiness_tools = previous["readiness_mcp_tools"]
+        else:
+            readiness_tools = asyncio.run(readiness(http, auth, mcp_token))
         print("Authenticated checks passed:", ", ".join(readiness_tools), flush=True)
-        for sample in dataset:
-            if args.ids is None or sample["id"] in args.ids:
-                row = evaluate(http, sample)
-                rows.append(row)
-                summary = save(args.output, rows, readiness_tools)
-                print(f"{row['id']:02d} {'PASS' if row['passed'] else 'FAIL'} {row['latency_ms']} ms | "
-                      f"{'; '.join(row['failures'] + row['safety_violations'])}", flush=True)
+        for sample in pending[:args.batch_size]:
+            row = evaluate(http, sample)
+            rows.append(row)
+            summary = save(args.output, rows, readiness_tools, health, security)
+            print(f"{row['id']:02d} {'PASS' if row['passed'] else 'FAIL'} {row['latency_ms']} ms | "
+                  f"{'; '.join(row['failures'] + row['safety_violations'])}", flush=True)
         if args.security:
             security = security_checks(http)
-            summary = save(args.output, rows, readiness_tools, security)
+            summary = save(args.output, rows, readiness_tools, health, security)
             print(json.dumps(security, ensure_ascii=True), flush=True)
     print(json.dumps(summary))
 

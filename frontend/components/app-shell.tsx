@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Mic, Square } from "lucide-react";
+import { LoaderCircle, Mic, Square } from "lucide-react";
 import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, Skeleton } from "./ui";
-import { DishCard, DishPhoto, RecommendationSkeleton, RestaurantCard } from "./recommendation-cards";
+import { DishCard, DishPhoto, RestaurantCard } from "./recommendation-cards";
 import { Icon } from "./icon";
 import { ProfileForm, SUPPORTED_CITIES } from "./account";
 import { api, ApiError, clearAccountStorage, deliveryLocation, rupees, type Cart, type Order, type OrderStatus, type OrderSummary, type Preview, type Profile, type Reply } from "./genie-api";
@@ -33,34 +33,66 @@ function orderIcon(status: OrderStatus): "confirmed" | "preparing" | "delivery" 
 type ChatOperation = "chat" | "menu" | "add" | "preview" | "confirm";
 
 const pendingLabels = {
-  chat: "Thinking…",
-  menu: "Loading menu…",
-  add: "Adding to cart…",
-  preview: "Preparing order review…",
-  confirm: "Checking confirmation…",
+  chat: "Thinking",
+  menu: "Loading menu",
+  add: "Adding to cart",
+  preview: "Preparing order review",
+  confirm: "Checking confirmation",
 };
 
 function Brand() {
   return <span className="brand"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>Twiggy <span className="brand-second">Genie</span></span></span>;
 }
 
-function DishComparison({ dishes, restaurants }: Pick<Reply, "restaurants"> & { dishes: Reply["dishes"] }) {
-  const cheapest = Math.min(...dishes.map(d => d.price_paise));
-  const estimates = dishes.map(d => d.eta_minutes).filter(t => t !== null);
-  const fastest = estimates.length === dishes.length && Math.min(...estimates) < Math.max(...estimates)
-    ? Math.min(...estimates) : undefined;
-  return <section className="genie-options" aria-label="Dish comparison">
-    {dishes.map(dish => <article key={dish.id}>
-      <h4>{dish.name}</h4>
-      <p>{restaurants.find(r => r.id === dish.restaurant_id)?.name ?? "Restaurant unavailable"}</p>
-      <strong>{rupees(dish.price_paise)}</strong>
-      {dish.price_paise > cheapest ? <small>{rupees(dish.price_paise - cheapest)} more</small> : <Badge>Lowest price</Badge>}
-      <p>{dish.eta_minutes == null ? "Delivery estimate unavailable" : <>Estimated {dish.eta_minutes} min
-        {dish.eta_minutes === fastest && <Badge>Fastest</Badge>}</>}</p>
-      <p>{{veg: "Vegetarian", nonveg: "Non-vegetarian", egg: "Contains egg"}[dish.veg_type]}
-        {dish.jain_friendly && " and Jain-friendly"}</p>
-      <small>Allergens: {dish.allergens?.join(", ") ?? "Unavailable"}{dish.allergens?.length === 0 && "None listed"}. Cross-contact unknown.</small>
-    </article>)}
+function comparisonSummary(dishes: Reply["dishes"]) {
+  const cheapest = dishes.reduce((a, b) => a.price_paise <= b.price_paise ? a : b);
+  const difference = Math.max(...dishes.map(d => d.price_paise)) - cheapest.price_paise;
+  if (!difference) return "These dishes have the same listed price.";
+  if (dishes.length !== 2) return `The listed prices differ by up to ${rupees(difference)}.`;
+  const other = dishes[0] === cheapest ? dishes[1] : dishes[0];
+  const jain = cheapest.jain_friendly && !other.jain_friendly;
+  return `${cheapest.name} costs ${rupees(difference)} less than ${other.name}${jain ? " and is Jain-friendly" : ""}.`;
+}
+
+function DishComparison({ dishes, restaurants, disabled, onAdd }: Pick<Reply, "restaurants" | "dishes"> & {
+  disabled: boolean; onAdd: (dish: Reply["dishes"][number]) => void;
+}) {
+  const prices = dishes.map(d => d.price_paise);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const venues = dishes.map(d => restaurants.findLast(r => r.id === d.restaurant_id));
+  return <section className="comparison" aria-label="Dish comparison">
+    <table style={{ minWidth: 78 + dishes.length * 94 }}>
+      <thead><tr>
+        <th scope="col"><h3>Compare dishes</h3></th>
+        {dishes.map((dish, index) => <th scope="col" key={dish.id}>
+          <DishPhoto name={dish.name} comparison />
+          {dish.name}
+          <small>{venues[index]?.name ?? "Restaurant unavailable"}</small>
+        </th>)}
+      </tr></thead>
+      <tbody>
+        <tr><th scope="row"><span>Price</span></th>{dishes.map(d => <td key={d.id}>
+          <strong>{rupees(d.price_paise)}</strong>
+          {low !== high && d.price_paise === low && <mark>{dishes.length === 2 ? rupees(high - low) + " less" : "Lowest price"}</mark>}
+        </td>)}</tr>
+        <tr><th scope="row"><span>Diet</span></th>{dishes.map(d => <td key={d.id}>
+          {{veg: "Vegetarian", nonveg: "Non-vegetarian", egg: "Contains egg"}[d.veg_type]}
+          {d.jain_friendly && " ? Jain-friendly"}
+        </td>)}</tr>
+        <tr><th scope="row"><span>Delivery estimate</span></th>{dishes.map(d => <td key={d.id}>
+          {d.eta_minutes == null ? "Unavailable" : `${d.eta_minutes} min`}
+        </td>)}</tr>
+        <tr><th scope="row"><span>Listed allergens</span></th>{dishes.map(d => <td key={d.id}>
+          {d.allergens == null ? "Unavailable" : d.allergens.map(label => label.replaceAll("_", " ")).join(", ") || "None listed"}
+        </td>)}</tr>
+      </tbody>
+      <tfoot><tr><th scope="row" aria-label="Cart actions" />{dishes.map((dish, index) => <td key={dish.id}>
+        <Button className="action" disabled={disabled || dish.is_available === false || venues[index]?.is_open === false}
+          aria-label={`Add ${dish.name} to cart`} onClick={() => onAdd(dish)}>Add to cart</Button>
+      </td>)}</tr></tfoot>
+    </table>
+    <small>Representative photos ? Cross-contact unknown.</small>
   </section>;
 }
 
@@ -697,68 +729,67 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
                   dishName ? `Add one ${dishName} to my cart` : turn.message;
                 const wantsRestaurants = /\b(?:restaurants?|places to eat|where (?:can|should) i eat)\b/i.test(turn.message);
                 const isSearch = !!turn.reply?.restaurants.length;
-                const dishCards = (wantsRestaurants ? [] : turn.reply?.dishes ?? []).map(dish => {
+                const addDish = (dish: Reply["dishes"][number]) =>
+                  void send(`add one ${dish.id}`, undefined, `Add one ${dish.name} to my cart`, "add");
+                const dishCards = (wantsRestaurants || turn.reply?.comparison?.length ? [] : turn.reply?.dishes ?? []).map(dish => {
                     const restaurant = venues.findLast(item => item.id === dish.restaurant_id);
                     return <DishCard key={dish.id} dish={dish} restaurant={restaurant}
                       disabled={busy || expired}
                       onMenu={restaurant && isSearch ? () =>
                         void send(`show the menu for ${restaurant.id}`, undefined, `Show the menu for ${restaurant.name}`, "menu") : undefined}
-                      onAdd={() => void send(`add one ${dish.id}`, undefined, `Add one ${dish.name} to my cart`, "add")} />;
+                      onAdd={() => addDish(dish)} />;
                 });
                 return <article key={index} className="turn" ref={index === turns.length - 1 ? latestTurn : undefined}>
                 <p className="user-message">{message}</p>
-                {!turn.reply && pending && index === turns.length - 1 && <div className="assistant-message genie-pending">
+                {(turn.reply || (pending && index === turns.length - 1)) && <div className="assistant-message">
                   <span className="brand-mark"><Icon name="spark" size={17} /></span>
                   <div>
-                    <div className="genie-thinking" role="status">
-                      {pendingLabels[pending]}
-                      <span aria-hidden="true"><i /><i /><i /></span>
-                    </div>
-                    {pending === "menu" && <RecommendationSkeleton />}
-                  </div>
-                </div>}
-                {turn.reply && <div className="assistant-message">
-                  <span className="brand-mark"><Icon name="spark" size={17} /></span>
-                  <div><strong className="assistant-name">Genie</strong>{!turn.reply.error && <p>{turn.reply.assistant_response}</p>}
-                    {turn.reply.error && <ErrorState message={turn.reply.error} />}
-                    {!!turn.reply.comparison?.length && <DishComparison dishes={turn.reply.comparison} restaurants={turn.reply.restaurants} />}
-                    {turn.reply.meal_plan && <MealProposal plan={turn.reply.meal_plan} />}
-                    {dishCards.length > 0 && <section className="recommendations" aria-label="Recommended dishes">
-                      <h3>{turn.reply.tools_executed?.includes("get_menu") ? "Menu" : "Recommended dishes"}</h3>
-                      <div className="results">{dishCards.slice(0, 3)}</div>
-                      {dishCards.length > 3 && <details className="more-dishes">
-                        <summary><span>Show {dishCards.length - 3} more dishes</span><span>Show fewer dishes</span></summary>
-                        <div className="results">{dishCards.slice(3)}</div>
-                      </details>}
-                    </section>}
-                    {wantsRestaurants && !!turn.reply.restaurants.length && <section className="recommendations" aria-label="Matching restaurants">
-                      <h3>Restaurants</h3>
-                      <div className="results restaurant-results">{turn.reply.restaurants.map(restaurant =>
-                        <RestaurantCard key={restaurant.id} restaurant={restaurant}
-                          matchingDish={turn.reply?.dishes.find(dish => dish.restaurant_id === restaurant.id)}
-                          disabled={busy || expired}
-                          onMenu={() => void send(`show the menu for ${restaurant.id}`, undefined, `Show the menu for ${restaurant.name}`, "menu")} />
-                      )}</div>
-                    </section>}
-                    {!turn.reply.error && !turn.reply.meal_plan && !turn.reply.dishes.length &&
-                      turn.reply.tools_executed?.some(tool => tool === "search_restaurants" || tool === "get_menu") &&
-                      <p className="recommendation-empty">Try changing your budget, city, or food preferences.</p>}
-                    {!!turn.reply.cart && turn.reply.tools_executed?.includes("add_to_cart") &&
-                      <p className="card-confirmation" role="status">Cart updated.</p>}
-                    {turn.reply.order_preview && <p>Order preview {rupees(turn.reply.order_preview.total_paise)}, {turn.reply.order_preview.eta_minutes} min</p>}
-                    {turn.reply.order && <p className="order-note">Order {turn.reply.order.status.toLowerCase()} · <button
-                      type="button" onClick={() => openOrders(turn.reply?.order?.order_id)}>View order</button></p>}
-                    {index === turns.length - 1 && !expired && !!turn.reply.suggestions?.length &&
-                      <div className="chat-suggestions" role="group" aria-label="Suggested follow-ups">
-                        {turn.reply.suggestions.map(prompt => {
-                          const venue = turn.reply?.meal_plan?.restaurant ?? turn.reply?.restaurants.find(r => prompt === `Show the menu for ${r.id}`);
-                          if (!venue && !["Compare the first two dishes", "Something cheaper", "Show more options", "Plan a meal for two within my budget"].includes(prompt)) return null;
-                          const label = venue ? `View menu at ${venue.name}` : prompt;
-                          return <Button key={prompt} disabled={busy} onClick={() => void send(venue ? `Show the menu for ${venue.id}` : prompt, undefined, label, venue ? "menu" : "chat")}>
-                            {label}
-                          </Button>;
-                        })}
-                      </div>}
+                    <strong className="assistant-name">Genie</strong>
+                    {turn.reply ? <>
+                      {!turn.reply.error && <p>{turn.reply.comparison?.length ? comparisonSummary(turn.reply.comparison) : turn.reply.assistant_response}</p>}
+                      {turn.reply.error && <ErrorState message={turn.reply.error} />}
+                      {!!turn.reply.comparison?.length && <DishComparison dishes={turn.reply.comparison} restaurants={venues} disabled={busy || expired} onAdd={addDish} />}
+                      {turn.reply.meal_plan && <MealProposal plan={turn.reply.meal_plan} />}
+                      {dishCards.length > 0 && <section className="recommendations" aria-label="Recommended dishes">
+                        <h3>{turn.reply.tools_executed?.includes("get_menu") ? "Menu" : "Recommended dishes"}</h3>
+                        <div className="results">{dishCards.slice(0, 3)}</div>
+                        {dishCards.length > 3 && <details className="more-dishes">
+                          <summary><span>Show {dishCards.length - 3} more dishes</span><span>Show fewer dishes</span></summary>
+                          <div className="results">{dishCards.slice(3)}</div>
+                        </details>}
+                      </section>}
+                      {wantsRestaurants && !!turn.reply.restaurants.length && <section className="recommendations" aria-label="Matching restaurants">
+                        <h3>Restaurants</h3>
+                        <div className="results restaurant-results">{turn.reply.restaurants.map(restaurant =>
+                          <RestaurantCard key={restaurant.id} restaurant={restaurant}
+                            matchingDish={turn.reply?.dishes.find(dish => dish.restaurant_id === restaurant.id)}
+                            disabled={busy || expired}
+                            onMenu={() => void send(`show the menu for ${restaurant.id}`, undefined, `Show the menu for ${restaurant.name}`, "menu")} />
+                        )}</div>
+                      </section>}
+                      {!turn.reply.error && !turn.reply.meal_plan && !turn.reply.dishes.length &&
+                        turn.reply.tools_executed?.some(tool => tool === "search_restaurants" || tool === "get_menu") &&
+                        <p className="recommendation-empty">Try changing your budget, city, or food preferences.</p>}
+                      {!!turn.reply.cart && turn.reply.tools_executed?.includes("add_to_cart") &&
+                        <p className="card-confirmation" role="status">Cart updated.</p>}
+                      {turn.reply.order_preview && <p>Order preview {rupees(turn.reply.order_preview.total_paise)}, {turn.reply.order_preview.eta_minutes} min</p>}
+                      {turn.reply.order && <p className="order-note">Order {turn.reply.order.status.toLowerCase()} · <button
+                        type="button" onClick={() => openOrders(turn.reply?.order?.order_id)}>View order</button></p>}
+                      {index === turns.length - 1 && !expired && !!turn.reply.suggestions?.length &&
+                        <div className="chat-suggestions" role="group" aria-label="Suggested follow-ups">
+                          {turn.reply.suggestions.map(prompt => {
+                            const venue = turn.reply?.meal_plan?.restaurant ?? turn.reply?.restaurants.find(r => prompt === `Show the menu for ${r.id}`);
+                            if (!venue && !["Compare the first two dishes", "Something cheaper", "Show more options", "Plan a meal for two within my budget"].includes(prompt)) return null;
+                            const label = venue ? `View menu at ${venue.name}` : prompt;
+                            return <Button key={prompt} disabled={busy} onClick={() => void send(venue ? `Show the menu for ${venue.id}` : prompt, undefined, label, venue ? "menu" : "chat")}>
+                              {label}
+                            </Button>;
+                          })}
+                        </div>}
+                    </> : pending && <p className="genie-thinking" role="status">
+                      <LoaderCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                      {pendingLabels[pending]}…
+                    </p>}
                   </div>
                 </div>}
               </article>;

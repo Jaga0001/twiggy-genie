@@ -1,6 +1,7 @@
 import os
 from uuid import uuid4
 
+os.environ.setdefault("MODEL_PROVIDER", "ollama")
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("JWT_SECRET", "test-only-secret-with-at-least-32-bytes")
 

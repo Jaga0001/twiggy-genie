@@ -72,7 +72,7 @@ small { color: var(--muted); }
 .dialog { width: min(480px, calc(100% - 28px)); max-height: calc(100dvh - 28px); padding: 20px; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); background: var(--paper); }
 .dialog::backdrop { background: rgb(19 32 23 / 52%); }
 .dialog[open] { animation: enter 160ms ease-out; }
-@keyframes enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes enter { from { opacity: 0; } to { opacity: 1; transform: translateY(0); } }
 .dialog-heading, .cart-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .dialog-heading h2, .cart-heading h2 { font: bold 22px "Segoe UI", Arial, sans-serif; }
 .drawer { width: min(370px, 92%); max-width: none; height: 100dvh; max-height: none; inset: 0 0 0 auto; margin: 0; border-radius: 0; }
@@ -145,9 +145,6 @@ small { color: var(--muted); }
 .restaurant-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; margin-top: 12px; }
 .restaurant-link { justify-content: space-between; text-align: left; background: #fff1e5; border-color: var(--line); font-weight: 650; }
 .restaurant-link > span { overflow-wrap: anywhere; }
-.working { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--muted); font-size: 14px; }
-.working span { width: 9px; height: 9px; border-radius: 50%; background: var(--rust); animation: pulse 1.3s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
 .review { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px; margin-bottom: 8px; border: 1px solid #e1ad8b; border-radius: 9px; background: #fff1e6; }
 .review h2 { font-size: 17px; }
 .review p { font-size: 14px; margin: 3px 0; }
@@ -306,15 +303,8 @@ small { color: var(--muted); }
 .recommendations .results, .recommendation-skeleton {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 }
-.recommendations .restaurant-results { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
-.restaurant-card {
-  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px;
-  border: 1px solid var(--line); border-radius: 12px; background: #fff9f2;
-}
-.restaurant-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--rust); }
-.restaurant-card h4, .dish-title h4 { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
-.restaurant-card p, .dish-card p { font-size: 13px; color: var(--muted); }
-.restaurant-card .menu-action { margin-top: auto; min-height: 44px; background: var(--white); border-color: var(--line); color: var(--rust); font-weight: 700; }
+.dish-title h4 { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.dish-card p { font-size: 13px; color: var(--muted); }
 .dish-photo { position: relative; overflow: hidden; }
 .dish-photo img { object-fit: cover; }
 .dish-photo .photo-label {

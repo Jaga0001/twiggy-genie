@@ -50,4 +50,4 @@ Responses include `conversation_id`, `assistant_response`, `restaurants`, `dishe
 
 Examples of supported follow-ups include “show the menu for Masala Kitchen 17”, “make it two”, “view my cart”, “another option”, “track my order”, and “cancel order <order_id>”. Configure the user's profile before requesting an ETA or preview.
 
-For local evaluation, authenticated callers can use `POST /chat?metrics=true`. The response includes model request attempts, available Ollama input/output token counts, total and load duration in nanoseconds, and the number of validated successful MCP results. The counters contain no prompt or credential data.
+For local evaluation, authenticated callers can use `POST /chat?metrics=true`. The response reports model request attempts, input and output counts (prompt_eval_count and eval_count), total_duration in nanoseconds and validated MCP successes. Groq reports client elapsed inference time including transport. Ollama reports its own duration and load time. Missing usage is null. Authenticated GET /chat/health reports the configured provider and model after checking availability.

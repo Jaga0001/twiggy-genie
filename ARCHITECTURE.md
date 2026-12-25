@@ -1,0 +1,104 @@
+# Twiggy Genie architecture
+
+## System architecture
+
+```mermaid
+flowchart LR
+  Browser[Browser / Next.js UI]
+  Vercel[Vercel Next.js frontend]
+  Render[Render FastAPI backend + MCP]
+  DB[(Supabase PostgreSQL)]
+  AI[Cloudflare Workers AI\n@cf/zai-org/glm-4.7-flash]
+  Browser -->|HTTPS, same-origin UI/API proxy| Vercel
+  Vercel -->|HTTPS, TWIGGY_API_URL| Render
+  Browser -->|HTTPS + MCP bearer token| Render
+  Render -->|SQLAlchemy / TLS| DB
+  Render -->|OpenAI-compatible HTTPS\nserver-side credentials| AI
+```
+
+The frontend is a Next.js app. Its server-side API route proxies browser requests to FastAPI through `TWIGGY_API_URL`; the backend does not need broad browser CORS for that path. External MCP clients connect to the same FastAPI service at `/mcp`. PostgreSQL is authoritative for account, catalog, cart, preview and order state. Inference is advisory and never supplies authoritative prices or availability.
+
+## Data model
+
+```mermaid
+erDiagram
+  USER ||--o| PREFERENCE : has
+  USER ||--o| CART : owns
+  CART ||--o{ CART_ITEM : contains
+  DISH ||--o{ CART_ITEM : selected
+  RESTAURANT ||--o{ DISH : offers
+  USER ||--o{ PREVIEW : requests
+  PREVIEW ||--o| ORDER : becomes
+  USER ||--o{ ORDER : owns
+  ORDER ||--o{ ORDER_ITEM : contains
+  DISH ||--o{ ORDER_ITEM : references
+  ORDER ||--o{ STATUS_EVENT : records
+
+  USER { int id PK; string email; string password_hash }
+  PREFERENCE { int user_id PK_FK; json profile }
+  RESTAURANT { string id PK; json raw_catalog_record }
+  DISH { string id PK; string restaurant_id FK; int price_paise; json raw_catalog_record }
+  CART { int user_id PK_FK; int version }
+  CART_ITEM { int user_id PK_FK; string dish_id PK_FK; int quantity }
+  PREVIEW { string id PK; int user_id FK; int version; int expires; json quote; bool confirmed }
+  ORDER { string id PK; int user_id FK; string preview_id FK_UQ; int created; json quote; string status }
+  ORDER_ITEM { string order_id PK_FK; string dish_id PK_FK; int quantity; int unit_price_paise }
+  STATUS_EVENT { int id PK; string order_id FK; string status; int timestamp }
+```
+
+The catalog importer preserves source JSON records and stable IDs while storing normalized integer-paise prices for validation. Preference profile values, quote snapshots and order totals are JSON payloads. Cart/order item rows preserve dish references and quantities; order item unit prices are recorded at checkout. `preview_id` is unique on orders to prevent duplicate placement.
+
+## Authentication, isolation and guardrails
+
+- REST verifies a REST-audience JWT. MCP transport verifies an MCP-audience JWT. The authenticated user ID is passed to shared services; service queries and mutations scope user-owned data to that ID.
+- Passwords and tokens do not enter model context. The frontend stores its REST token in an HTTP-only cookie. MCP bearer tokens are supplied by authenticated clients.
+- REST and MCP invoke the same commerce services. Cart mutations, previews and checkout use row locks/transactions. Checkout rechecks the quote, consumes the cart and records order plus initial status event atomically; a unique preview reference supports idempotency.
+- Prices and restaurant/dish availability come from persisted catalog records. Money is represented in integer paise. User diet/allergy/budget constraints are validated by deterministic services at discovery and commerce boundaries.
+- Checkout requires explicit consent recorded against a valid preview before placement. Tracking and cancellation verify ownership and eligible state transitions.
+- MCP `Host` and browser `Origin` restrictions are configured with `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`; production values must be exact deployed hosts/origins.
+
+## AI and MCP request flow
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant W as Next.js / FastAPI
+  participant M as Model adapter
+  participant T as Authenticated MCP service
+  participant C as Shared commerce service
+  participant D as PostgreSQL
+  U->>W: Conversational request (REST JWT)
+  W->>W: Verify user and conversation ownership
+  W->>M: Bounded context + request intent
+  M-->>W: Typed intent / optional tool selection
+  W->>T: Call approved tool with scoped MCP token
+  T->>C: Validated arguments + authenticated user ID
+  C->>D: Read/write catalog or user-owned commerce data
+  D-->>C: Persisted records
+  C-->>W: Validated deterministic result
+  W-->>U: Grounded response and contextual suggestions
+  Note over W,C: Confirmation is checked by Commerce before place_order
+```
+
+The provider adapter in `backend/app/model.py` is selected with `MODEL_PROVIDER`. Production is configured for Cloudflare Workers AI using the OpenAI-compatible endpoint and `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash`. Groq and Ollama remain selectable alternatives. API credentials stay in the backend environment. Intent extraction/tool selection may be model-assisted; services validate all arguments and derive commerce facts from the database. Simple supported search requests can take a deterministic path and avoid an inference call. Follow-up suggestions can be formed from verified results without another call.
+
+## Technical decisions and trade-offs
+
+| Decision | Benefit | Trade-off / limit |
+| --- | --- | --- |
+| FastAPI REST and MCP share Python commerce services | One set of validation, ownership and ordering rules | Transport authentication and schemas remain separate. |
+| SQLAlchemy with PostgreSQL and Alembic | Durable user/order state and explicit schema evolution | Deployment must run migrations and one-time source import before traffic. |
+| Preserve catalog raw JSON and normalized paise price | Source traceability with exact integer money calculations | Some catalog attributes remain JSON rather than fully normalized columns. |
+| Model provider adapter | Cloudflare is the configured provider; Groq/Ollama remain options | Current GLM live quality, latency and quota are not measured in repository evidence. |
+| In-memory bounded conversation context | Simple, bounded context and low persistence complexity | Restart loses context; multi-worker continuity is not guaranteed. Use one backend worker until shared state is implemented. |
+| Simulated delivery/fees and order lifecycle | Demonstrates commerce flow without external services | No real dispatch, inventory, payment or fulfillment integration. |
+
+## Production deployment
+
+1. **Vercel:** deploy the `frontend` Next.js project and set server-only `TWIGGY_API_URL=https://<render-service-host>`.
+2. **Render:** deploy the `backend` Dockerfile as a web service. It binds `0.0.0.0:8000`, so set `PORT=8000` (Render's default is 10000). Set `DATABASE_URL`, a unique `JWT_SECRET`, `MODEL_PROVIDER=cloudflare`, Cloudflare credentials/model, and exact MCP host/origin allowlists.
+3. **Supabase:** provision PostgreSQL and use a TLS-required SQLAlchemy URL (`postgresql+psycopg://...?...sslmode=require`). Use a direct connection when reachable from Render; otherwise validate the Supabase session-mode pooler for the persistent Render service. Run `alembic upgrade head`, then run `python -m scripts.import_data <path-to-data>` once from a trusted checkout that can read the original root `data/` files. The backend image intentionally does not contain that dataset and startup does not import it.
+4. **Cloudflare Workers AI:** provide account ID, API token and model only to the Render backend. Keep billing settings within the chosen free allocation; the application cannot report the remaining account quota.
+5. Verify HTTPS, registration/login cookies, database readiness, dataset counts, one-user isolation, commerce guardrails and authenticated MCP from clean sessions. Public live-link/incognito status stays pending until an actual deployment is tested.
+
+No production services, database, migration, import or live model call were exercised during the documentation/configuration preparation.

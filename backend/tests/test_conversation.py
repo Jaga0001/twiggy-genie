@@ -90,6 +90,22 @@ def test_groq_discards_malformed_calls(monkeypatch):
         anyio.run(provider.chat, [])
 
 
+def test_malformed_semantic_output_uses_the_existing_safe_route():
+    from app.chat import understand
+    from app.ollama import Message
+
+    class InvalidIntent:
+        async def chat(self, *args, **kwargs):
+            return Message(role="assistant", content='{"action":"search"}')
+
+    async def run():
+        turn = await understand(InvalidIntent(), Conversation(1), "Find idli in Chennai",
+                                schemas.Profile(city="Chennai"), schemas.Route(kind="food"))
+        assert turn.action == "search" and turn.kind == "food"
+
+    anyio.run(run)
+
+
 def test_food_spelling_price_and_negative_question_are_not_allergy_requests(monkeypatch):
     import app.chat as chat
 
@@ -108,3 +124,75 @@ def test_dietary_follow_up_drops_an_incompatible_old_dish():
     intent = schemas.SemanticTurn(action="search", kind="refine", follow_up=True)
     result = merge_filters(intent, current, "Make it vegetarian")
     assert result.diet == "vegetarian" and result.criteria.dish == ""
+
+
+def test_groq_usage_low_effort_and_shared_cooldown(monkeypatch):
+    import httpx
+    from app.model import get_model, model_metrics
+
+    monkeypatch.setenv("MODEL_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "fixture")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    monkeypatch.setattr(Groq, "retry_at", 0)
+    requests = []
+
+    async def respond(self, method, path, *, headers, json):
+        requests.append(json)
+        assert json["model"] == "openai/gpt-oss-20b"
+        assert json["reasoning_effort"] == "low"
+        if len(requests) == 1:
+            return httpx.Response(200, request=httpx.Request(method, "https://example.invalid/"),
+                                  json={"choices": [{"message": {"role": "assistant", "content": "{}"}}],
+                                        "usage": {"prompt_tokens": 170, "completion_tokens": 25}})
+        return httpx.Response(429, headers={"Retry-After": "45"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", respond)
+    metrics = dict(model_requests=0, total_duration=None)
+    token = model_metrics.set(metrics)
+    try:
+        anyio.run(get_model().chat, [{"role": "user", "content": "hello"}])
+        for _ in range(2):
+            with pytest.raises(ModelError, match="request limit"):
+                anyio.run(get_model().chat, [])
+        assert len(requests) == metrics["model_requests"] == 2
+        assert metrics["prompt_eval_count"] == 170 and metrics["eval_count"] == 25
+        assert metrics["total_duration"] > 0
+    finally:
+        model_metrics.reset(token)
+
+
+def test_groq_strict_defaults_and_nested_constraints(monkeypatch):
+    provider = Groq.__new__(Groq)
+    provider.model = "openai/gpt-oss-20b"
+    schema = schemas.SemanticTurn.model_json_schema()
+
+    async def respond(path, body):
+        spec = body["response_format"]["json_schema"]
+        assert spec["strict"] and body["reasoning_effort"] == "low"
+        for obj in (spec["schema"], spec["schema"]["$defs"]["Criteria"]):
+            assert set(obj["required"]) == set(obj["properties"])
+            assert obj["additionalProperties"] is False
+        intent = {"kind": "food", "action": "search", "city": None,
+                  "criteria": {"dish": "idli", "quantity": None, "cheapest_first": True}}
+        return {"choices": [{"message": {"role": "assistant", "content": json.dumps(intent)}}]}
+
+    async def run():
+        result = await provider.chat([{"role": "user", "content": "cheap idli"}], format=schema)
+        parsed = schemas.SemanticTurn.model_validate_json(result.content)
+        assert parsed.criteria.cheapest_first and parsed.criteria.quantity == 1
+        assert parsed.city == "" and schema == schemas.SemanticTurn.model_json_schema()
+
+    monkeypatch.setattr(provider, "request", respond)
+    anyio.run(run)
+
+
+def test_simple_search_keeps_unhandled_constraints_for_validation(monkeypatch):
+    from app import chat
+
+    monkeypatch.setattr(chat.services, "catalog_terms", lambda text: ["idli"])
+    assert chat.simple_search("find cheap idly near me")
+    assert chat.simple_search("find idli under 150")
+    assert not chat.simple_search("find idli without dairy")
+    assert not chat.simple_search("find idli for someone allergic to sesame")
+    assert not chat.simple_search("find idli and confirm order")
+    assert not chat.simple_search("find idli in another city")
