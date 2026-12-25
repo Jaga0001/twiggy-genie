@@ -66,7 +66,7 @@ Cloudflare Workers AI remains the configured production provider. On Render set 
 
 ## Database migrations and catalog import
 
-Apply schema migrations and import source data from the repository root as shown in Local setup. `alembic upgrade head` applies the existing migration chain. `python -m scripts.import_data /data` imports the original data files. Do not import user accounts, conversations, carts or orders from a local development database. Preserve the source files and IDs. Production migration and import completion are not verified; see [the production database record](docs/PRODUCTION_DATABASE_REPORT.md).
+Apply schema migrations and import source data from the repository root as shown in Local setup. `alembic upgrade head` applies the existing migration chain. `python -m scripts.import_data /data` imports the original data files. Do not import user accounts, conversations, carts or orders from a local development database. Preserve the source files and IDs. Production migration and import completion are not verified; Production migration, import and row counts remain unverified. The deployment record confirms no production connection or database writes were attempted.
 
 ## Reviewer account
 
@@ -89,7 +89,7 @@ Connect an MCP client to `https://twiggy-genie-k8ek.onrender.com/mcp` using Stre
 
 ## Security and commerce guardrails
 
-REST and MCP authenticate at their transports and share commerce services. User data queries are scoped to the authenticated account. Prices are persisted integer paise; availability and relationships come from catalog records. Dietary, allergy, budget and availability checks are deterministic. Unknown allergy data blocks checkout when relevant. Checkout requires explicit confirmation of a valid preview; high-value orders require a second confirmation. Catalog text is treated as untrusted data. A cart can include dishes from multiple restaurants; each item is still validated and delivery estimates are aggregated. More details: [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
+REST and MCP authenticate at their transports and share commerce services. User data queries are scoped to the authenticated account. Prices are persisted integer paise; availability and relationships come from catalog records. Dietary, allergy, budget and availability checks are deterministic. Unknown allergy data blocks checkout when relevant. Checkout requires explicit confirmation of a valid preview; high-value orders require a second confirmation. Catalog text is treated as untrusted data. A cart can include dishes from multiple restaurants; each item is still validated and delivery estimates are aggregated. The full security and commerce boundaries are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Evaluation and AI usage
 
@@ -120,8 +120,11 @@ Set `TWIGGY_API_URL` on Vercel. On Render configure `DATABASE_URL`, `JWT_SECRET`
 - A tracked historical SQLite database contains email-shaped personal data. Its exposure and Git history need owner-directed security remediation before public release. No history rewrite was performed.
 - No repository license file was found; dataset reuse terms are described only by the supplied materials.
 
+## Release and security status
+
+The deployed app is owner-reported working. Independent live checks, production migrations/import, and exact database counts remain unverified. The configured Cloudflare model has no recorded live evaluation. A tracked historical SQLite file contains email-shaped data, including one non-reserved-domain indicator. Treat it as possible personal data and do not publish the existing Git history until the owner reviews it. No dedicated secret scanner was available; a limited redacted pattern scan found no high-confidence credentials. Git history remains unchanged.
+
 ## Documentation
 
-- [Architecture](ARCHITECTURE.md) · [REST API](docs/API.md) · [MCP contracts](docs/MCP_TOOLS.md) · [Guardrails](docs/GUARDRAILS.md) · [Evaluation](docs/EVALUATION.md)
-- [Final submission evidence](docs/FINAL_SUBMISSION_REPORT.md) · [Production database record](docs/PRODUCTION_DATABASE_REPORT.md) · [GitHub security/release record](docs/GITHUB_RELEASE_REPORT.md)
+- [Architecture](ARCHITECTURE.md) · [REST API](docs/API.md) · [MCP contracts](docs/MCP_TOOLS.md) · [Evaluation](docs/EVALUATION.md)
 - [Dataset documentation](data/README.md) · [Engineering instructions](AGENTS.md)
