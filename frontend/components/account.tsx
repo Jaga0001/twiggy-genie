@@ -1,7 +1,6 @@
-﻿"use client";
+"use client";
 
 import { useId, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { api, ApiError, deliveryLocation, type Profile } from "./genie-api";
 import { Button, ErrorState, Input } from "./ui";
 import { Icon } from "./icon";
@@ -12,10 +11,7 @@ const allergens = [
   ["shellfish", "Shellfish"], ["soy", "Soy"], ["tree_nut", "Tree nuts"],
 ];
 
-export function AccountForm({ onSuccess, initialRegister = false, alternateHref }: {
-  onSuccess: (registered: boolean) => Promise<void>; initialRegister?: boolean; alternateHref?: string;
-}) {
-  const [register, setRegister] = useState(initialRegister);
+export function AccountForm({ register, onAlternate }: { register: boolean; onAlternate: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +28,7 @@ export function AccountForm({ onSuccess, initialRegister = false, alternateHref 
         email: data.get("email"), password: data.get("password"),
       });
       form.reset();
-      await onSuccess(register);
+      window.location.replace(register ? "/profile?setup=1" : "/");
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) setError("That email and password didn’t match. Try again.");
       else if (cause instanceof ApiError && cause.status === 409) setError("That email is already registered. Sign in with it instead.");
@@ -56,11 +52,9 @@ export function AccountForm({ onSuccess, initialRegister = false, alternateHref 
     {register && <small>Use at least 12 characters.</small>}
     {error && <ErrorState message={error} />}
     <Button className="action" type="submit" disabled={busy}>{busy ? "Working…" : register ? "Create account" : "Sign in"}</Button>
-    {alternateHref ? <Link className="button account-alternate" href={alternateHref}>
-      {register ? "Use an existing account" : "Create an account"}
-    </Link> : <Button disabled={busy} onClick={() => { setRegister(!register); setShowPassword(false); setError(""); }}>
-      {register ? "Use an existing account" : "Create an account"}
-    </Button>}
+    <Button className="demo-register" disabled={busy} onClick={onAlternate}>
+      {register ? "Use an existing account" : "Back to sign in"}
+    </Button>
   </form>;
 }
 

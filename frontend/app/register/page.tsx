@@ -1,5 +1,5 @@
-import { SignInScreen } from "../../components/account-page";
+import { redirect } from "next/navigation";
 
 export default function Register() {
-  return <SignInScreen register />;
+  redirect("/?register=1");
 }

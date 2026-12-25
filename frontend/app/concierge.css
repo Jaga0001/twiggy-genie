@@ -535,7 +535,7 @@
 .workspace .demo-credential .input { min-width: 0; font: 14px/1.3 ui-monospace, SFMono-Regular, Consolas, monospace; }
 .workspace .demo-copy { min-width: 70px; color: var(--pine); background: #eef2e9; }
 .workspace .demo-access > .action { min-height: 46px; border-radius: 12px; background: var(--pine); }
-.workspace .demo-register { justify-self: center; color: var(--pine); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.workspace .demo-register { background: transparent; border: 0; justify-self: center; color: var(--pine); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .workspace .dialog-heading h2 { color: var(--pine); font-family: "Playfair Display", Georgia, "Times New Roman", serif; font-size: 25px; font-weight: 600; letter-spacing: -.025em; }
 .workspace .dialog-heading .icon-button {
   flex: none;
@@ -699,8 +699,8 @@
 .workspace .skip-link { z-index: 120; color: var(--pine); }
 .workspace .error-state { border-color: #e6bda9; background: #fff0e7; color: #762c16; }
 .workspace .card-confirmation { color: var(--pine); }
-.auth-content h1, .account-page h1 { color: var(--pine); font-family: "Playfair Display", Georgia, "Times New Roman", serif; font-weight: 600; letter-spacing: -.035em; }
-.auth-content .action, .account-page .action { background: var(--pine); }
+.account-page h1 { color: var(--pine); font-family: "Playfair Display", Georgia, "Times New Roman", serif; font-weight: 600; letter-spacing: -.035em; }
+.workspace .demo-access .action, .account-page .action { background: var(--pine); }
 
 .workspace.is-collapsed { grid-template-columns: 76px minmax(0, 1fr); }
 .workspace.is-collapsed .sidebar-content { padding-inline: 10px; }

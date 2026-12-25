@@ -2,37 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Icon } from "./icon";
-import { AccountForm, ProfileForm } from "./account";
+import { ProfileForm } from "./account";
 import { api, ApiError, clearAccountStorage, type Profile } from "./genie-api";
-
-export function SignInScreen({ register = false, profileNext = false, expired = false }: {
-  register?: boolean; profileNext?: boolean; expired?: boolean;
-}) {
-  return <main className="auth-page">
-    <header className="auth-header">
-      <Link className="brand auth-brand" href="/" aria-label="Twiggy Genie home">
-        <span className="brand-mark" aria-hidden="true"><Icon name="spark" size={19} /></span>
-        <span>Twiggy <span className="brand-second">Genie</span></span>
-      </Link>
-    </header>
-    <div className="auth-layout">
-      <div className="auth-photo" aria-hidden="true">
-        <Image src="/genie-bowl.webp" alt="" fill preload sizes="(max-width: 700px) 100vw, 56vw" />
-      </div>
-      <section className="auth-panel" aria-labelledby="auth-title">
-        <div className="auth-content">
-          <h1 id="auth-title">{register ? "Create an account" : "Sign in"}</h1>
-          {expired && <p className="auth-notice" role="status">Your session expired. Sign in again to continue.</p>}
-          <AccountForm initialRegister={register} alternateHref={register ? "/sign-in" : "/register"} onSuccess={async created => {
-            window.location.replace(created ? "/profile?setup=1" : profileNext ? "/profile" : "/");
-          }} />
-        </div>
-      </section>
-    </div>
-  </main>;
-}
 
 export function ProfileScreen({ initialProfile, setup }: { initialProfile: Profile; setup: boolean }) {
   const [profile, setProfile] = useState(initialProfile);

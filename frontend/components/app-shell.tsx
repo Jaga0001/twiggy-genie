@@ -5,7 +5,7 @@ import { LoaderCircle, Mic, Square } from "lucide-react";
 import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, Skeleton } from "./ui";
 import { DishCard, DishPhoto, RestaurantCard } from "./recommendation-cards";
 import { Icon } from "./icon";
-import { ProfileForm, SUPPORTED_CITIES } from "./account";
+import { AccountForm, ProfileForm, SUPPORTED_CITIES } from "./account";
 import { api, ApiError, clearAccountStorage, deliveryLocation, rupees, type Cart, type Order, type OrderStatus, type OrderSummary, type Preview, type Profile, type Reply } from "./genie-api";
 
 const chatStorage = "twiggy-chat";
@@ -46,8 +46,15 @@ function Brand() {
   return <span className="brand"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>Twiggy <span className="brand-second">Genie</span></span></span>;
 }
 
-function DemoAccessDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function DemoAccessDialog({ open, onClose, register }: { register: boolean; open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"demo" | "login" | "register">(register ? "register" : "demo");
+  useEffect(() => {
+    if (register) {
+      window.history.replaceState(null, "", "/");
+
+    }
+  }, [register]);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
 
@@ -75,6 +82,14 @@ function DemoAccessDialog({ open, onClose }: { open: boolean; onClose: () => voi
     }
   }
 
+  if (mode !== "demo") return <Dialog title={mode === "register" ? "Create an account" : "Sign in"}
+    className="demo-access-dialog" icon={<Icon name="user" size={20} />} open={open}
+    onClose={() => { setMode("demo"); onClose(); }}>
+    {open && <div className="demo-access">
+      <AccountForm key={mode} register={mode === "register"} onAlternate={() => setMode(mode === "register" ? "login" : "demo")} />
+    </div>}
+  </Dialog>;
+
   return <Dialog title="Sign in to Twiggy Genie" className="demo-access-dialog" icon={<Icon name="user" size={20} />}
     open={open} onClose={onClose}>
     <div className="demo-access">
@@ -91,7 +106,8 @@ function DemoAccessDialog({ open, onClose }: { open: boolean; onClose: () => voi
       </label>
       {error && <ErrorState message={error} />}
       <Button className="action" disabled={busy} onClick={() => void signIn()}>{busy ? "Signing in…" : "Continue with demo account"}</Button>
-      <a className="demo-register" href="/register">Create your own account</a>
+      <Button onClick={() => setMode("login")}>Sign in with email</Button>
+      <Button className="demo-register" onClick={() => setMode("register")}>Create your own account</Button>
     </div>
   </Dialog>;
 }
@@ -208,7 +224,7 @@ type SpeechSession = {
   onend: () => void;
 };
 
-export function AppShell({ initialProfile }: { initialProfile: Profile | null }) {
+export function AppShell({ initialProfile, register = false }: { initialProfile: Profile | null; register?: boolean }) {
   const [expired, setExpired] = useState(false);
   const [scope, setScope] = useState<string | null>(null);
   const [retry, setRetry] = useState("");
@@ -1049,7 +1065,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile | null })
         </>}
       </div>
     </Dialog>
-    <DemoAccessDialog open={authDialogOpen} onClose={() => setAuthDialogOpen(false)} />
+    <DemoAccessDialog register={register} open={authDialogOpen} onClose={() => setAuthDialogOpen(false)} />
     {toast && <div className="cart-toast" role="status" aria-live="polite">{toast}</div>}
   </div>;
 }
