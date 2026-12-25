@@ -43,7 +43,7 @@ const pendingLabels = {
 const demoCredentials = { email: "test@gmail.com", password: "test-twiggy-genie@2004" };
 
 function Brand() {
-  return <span className="brand"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>Twiggy <span className="brand-second">Genie</span></span></span>;
+  return <span className="brand"><span className="brand-mark"><Icon name="spark" size={20} /></span><span className="brand-wordmark">Twiggy <span className="brand-second">Genie</span></span></span>;
 }
 
 function DemoAccessDialog({ open, onClose, register }: { register: boolean; open: boolean; onClose: () => void }) {
@@ -129,38 +129,38 @@ function DishComparison({ dishes, restaurants, disabled, onAdd }: Pick<Reply, "r
   const low = Math.min(...prices);
   const high = Math.max(...prices);
   const venues = dishes.map(d => restaurants.findLast(r => r.id === d.restaurant_id));
-  return <section className="comparison" aria-label="Dish comparison">
-    <table style={{ minWidth: 78 + dishes.length * 94 }}>
+  return <section className="comparison" data-count={dishes.length} aria-label="Dish comparison">
+    <table style={{ "--comparison-width": 78 + dishes.length * 94 + "px" } as React.CSSProperties}>
       <thead><tr>
         <th scope="col"><h3>Compare dishes</h3></th>
         {dishes.map((dish, index) => <th scope="col" key={dish.id}>
           <DishPhoto name={dish.name} comparison />
-          {dish.name}
+          <span className="cmp-dish-name">{dish.name}</span>
           <small>{venues[index]?.name ?? "Restaurant unavailable"}</small>
         </th>)}
       </tr></thead>
       <tbody>
-        <tr><th scope="row"><span>Price</span></th>{dishes.map(d => <td key={d.id}>
+        <tr><th scope="row"><span>Price</span></th>{dishes.map(d => <td key={d.id} data-dish={d.name}>
           <strong>{rupees(d.price_paise)}</strong>
           {low !== high && d.price_paise === low && <mark>{dishes.length === 2 ? rupees(high - low) + " less" : "Lowest price"}</mark>}
         </td>)}</tr>
-        <tr><th scope="row"><span>Diet</span></th>{dishes.map(d => <td key={d.id}>
+        <tr><th scope="row"><span>Diet</span></th>{dishes.map(d => <td key={d.id} data-dish={d.name}>
           {{veg: "Vegetarian", nonveg: "Non-vegetarian", egg: "Contains egg"}[d.veg_type]}
-          {d.jain_friendly && " ? Jain-friendly"}
+          {d.jain_friendly && " · Jain-friendly"}
         </td>)}</tr>
-        <tr><th scope="row"><span>Delivery estimate</span></th>{dishes.map(d => <td key={d.id}>
+        <tr><th scope="row"><span>Delivery estimate</span></th>{dishes.map(d => <td key={d.id} data-dish={d.name}>
           {d.eta_minutes == null ? "Unavailable" : `${d.eta_minutes} min`}
         </td>)}</tr>
-        <tr><th scope="row"><span>Listed allergens</span></th>{dishes.map(d => <td key={d.id}>
+        <tr><th scope="row"><span>Listed allergens</span></th>{dishes.map(d => <td key={d.id} data-dish={d.name}>
           {d.allergens == null ? "Unavailable" : d.allergens.map(label => label.replaceAll("_", " ")).join(", ") || "None listed"}
         </td>)}</tr>
       </tbody>
-      <tfoot><tr><th scope="row" aria-label="Cart actions" />{dishes.map((dish, index) => <td key={dish.id}>
+      <tfoot><tr><th scope="row" aria-label="Cart actions" />{dishes.map((dish, index) => <td key={dish.id} data-dish={dish.name}>
         <Button className="action" disabled={disabled || dish.is_available === false || venues[index]?.is_open === false}
           aria-label={`Add ${dish.name} to cart`} onClick={() => onAdd(dish)}>Add to cart</Button>
       </td>)}</tr></tfoot>
     </table>
-    <small>Representative photos ? Cross-contact unknown.</small>
+    <small>Representative photos · Cross-contact unknown.</small>
   </section>;
 }
 
@@ -207,9 +207,11 @@ function Ticket({ cart, busy, onPreview, onClear, onQuantity }: {
           onClick={() => onQuantity(item.dish_id, 0)}>Remove</Button>
       </div>
     </li>)}</ul>
-    <Totals cart={cart} />
-    <Button className="action" disabled={busy} onClick={onPreview}>Review order</Button>
-    <Button className="clear" disabled={busy} onClick={onClear}>Clear cart</Button>
+    <div className="ticket-footer">
+      <Totals cart={cart} />
+      <Button className="action" disabled={busy} onClick={onPreview}>Review order</Button>
+      <Button className="clear" disabled={busy} onClick={onClear}>Clear cart</Button>
+    </div>
   </> : <EmptyState icon={<Icon name="cart" size={27} />} title="Your cart is empty"
     description="Add a dish from your conversation to start an order." />;
 }
@@ -277,7 +279,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
       session.onerror = event => {
         if (recognition.current !== session) return;
         setVoiceStatus(event.error === "not-allowed" ? "Allow microphone access to dictate a message."
-          : "Couldn?t hear you. Try again or type your message.");
+          : "Couldn’t hear you. Try again or type your message.");
       };
       session.onend = () => {
         if (recognition.current !== session) return;
@@ -290,7 +292,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
     } catch {
       recognition.current = null;
       setListening(false);
-      setVoiceStatus("Voice input couldn?t start. Try typing your message.");
+      setVoiceStatus("Voice input couldn’t start. Try typing your message.");
     }
   }
 
@@ -357,15 +359,26 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
     const resize = () => {
       if (viewport.scale === 1) {
         workspace.style.height = viewport.height + "px";
+        workspace.style.setProperty("--viewport-height", viewport.height + "px");
         workspace.style.top = viewport.offsetTop + "px";
+        const focusedInput = !!document.activeElement?.matches("input, textarea, select");
+        workspace.dataset.keyboard = focusedInput && viewport.height < window.innerHeight * 0.78 ? "open" : "closed";
       }
     };
     resize();
     viewport.addEventListener("resize", resize);
     viewport.addEventListener("scroll", resize);
+    document.addEventListener("focusin", resize);
+    document.addEventListener("focusout", resize);
     return () => {
       viewport.removeEventListener("resize", resize);
       viewport.removeEventListener("scroll", resize);
+      document.removeEventListener("focusin", resize);
+      document.removeEventListener("focusout", resize);
+      workspace.style.removeProperty("height");
+      workspace.style.removeProperty("top");
+      workspace.style.removeProperty("--viewport-height");
+      delete workspace.dataset.keyboard;
     };
   }, []);
 
@@ -412,7 +425,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
       const reply = turns.at(-1)?.reply;
       latestTurn.current?.scrollIntoView({ block: reply?.dishes.length || reply?.restaurants.length ? "start" : "end" });
     }
-  }, [turns, busy]);
+  }, [turns]);
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -687,7 +700,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
   const visibleOrders = orders.filter(order => orderFilter === "all" ||
     (orderFilter === "active" ? activeOrderStatuses.includes(order.status) : !activeOrderStatuses.includes(order.status)));
   const city = profile?.city;
-  const diet = profile?.diet === "jain" ? "Jain" : "vegetarian";
+  const diet = profile?.diet === "jain" ? "Jain" : "Vegetarian";
   const startingBudget = Math.min(300, (profile?.budget_paise ?? 30000) / 100);
   const ideas = [
     { name: `${diet} dishes under ₹${startingBudget}`, prompt: `Find ${diet} dishes under ₹${startingBudget}${city ? ` in ${city}` : ""}`, image: "thali" },
@@ -719,8 +732,17 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
   </>;
   const navigation = <nav aria-label="Workspace" className="nav">
     <Button className="new-chat" aria-label="Start a new conversation" onClick={newChat} disabled={busy}><Icon name="plus" /><span>New conversation</span></Button>
-    <Button className="nav-item" aria-label="Open conversation history" data-active={panel === "history"} onClick={() => openPanel("history")}><Icon name="chat" /><span>Conversation history</span></Button>
+    <Button className="nav-item" aria-label="Manage conversation history" data-active={panel === "history"} onClick={() => openPanel("history")}><Icon name="chat" /><span>Manage conversations</span></Button>
   </nav>;
+  const conversationList = <section className="recent" aria-label="Conversation history">
+    <h2>Conversation history</h2>
+    {historyThreads.length > 0 ? historyThreads.slice(0, 8).map(thread =>
+      <Button key={thread.id} disabled={busy} aria-current={thread.id === conversationId ? "true" : undefined}
+        onClick={() => openThread(thread)}>
+        <span>{thread.title}</span><Icon name="arrow" size={15} />
+      </Button>
+    ) : <p className="recent-empty">Your chats will appear here after Genie replies.</p>}
+  </section>;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -747,22 +769,15 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
           aria-expanded={cartVisible} onClick={() => profile ? setCartVisible(!cartVisible) : setAuthDialogOpen(true)}><Icon name="cart" />{!cartVisible && count > 0 && <Badge>{count}</Badge>}</Button>
         <Button className="icon-button mobile-only" aria-label={`Open cart, ${count} items`} aria-haspopup="dialog"
           onClick={() => profile ? setDrawer("cart") : setAuthDialogOpen(true)}><Icon name="cart" />{count > 0 && <Badge>{count}</Badge>}</Button>
-        <Button className="account-button" aria-haspopup="dialog" onClick={() => openPanel("account")}><Icon name="user" size={17} />
-          Profile</Button>
+        <Button className="account-button" aria-label="Profile" aria-haspopup="dialog" onClick={() => openPanel("account")}><Icon name="user" size={17} />
+          <span className="desktop-only">Profile</span></Button>
       </div>
     </header>
     <aside className="sidebar"><div className="sidebar-content">
       <div className="sidebar-heading"><h2>Workspace</h2><Button className="icon-button collapse-sidebar" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed(!sidebarCollapsed)}><Icon name="panel" size={18} /></Button></div>
       {navigation}
-      {threads.length > 0 && <section className="recent"><h2>Recent conversations</h2>
-        {threads.slice(0, 4).map(thread => <Button key={thread.id} disabled={busy} onClick={() => openThread(thread)}>{thread.title}</Button>)}
-      </section>}
-      <section className="sidebar-prompts" aria-label="Suggested prompts"><h2>Quick picks</h2>
-        {ideas.slice(0, 3).map(idea => <Button key={idea.name} className="sidebar-prompt" disabled={busy} onClick={() => {
-          newChat(); setDraft(idea.prompt); requestAnimationFrame(() => input.current?.focus());
-        }}><span>{idea.name}</span><Icon name="arrow" size={16} /></Button>)}
-      </section>
+      {conversationList}
     </div></aside>
     <div className="workspace-body">
       <div className={`workspace-columns ${cartVisible ? "with-cart" : ""}`}>
@@ -834,15 +849,21 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
                           <div className="results">{dishCards.slice(3)}</div>
                         </details>}
                       </section>}
-                      {wantsRestaurants && !!turn.reply.restaurants.length && <section className="recommendations" aria-label="Matching restaurants">
-                        <h3>Restaurants</h3>
-                        <div className="results restaurant-results">{turn.reply.restaurants.map(restaurant =>
+                      {wantsRestaurants && !!turn.reply.restaurants.length && (() => {
+                        const restaurantCards = turn.reply.restaurants.map(restaurant =>
                           <RestaurantCard key={restaurant.id} restaurant={restaurant}
                             matchingDish={turn.reply?.dishes.find(dish => dish.restaurant_id === restaurant.id)}
                             disabled={busy || expired}
-                            onMenu={() => void send(`show the menu for ${restaurant.id}`, undefined, `Show the menu for ${restaurant.name}`, "menu")} />
-                        )}</div>
-                      </section>}
+                            onMenu={() => void send(`show the menu for ${restaurant.id}`, undefined, `Show the menu for ${restaurant.name}`, "menu")} />);
+                        return <section className="recommendations" aria-label="Matching restaurants">
+                          <h3>Restaurants</h3>
+                          <div className="results restaurant-results">{restaurantCards.slice(0, 3)}</div>
+                          {restaurantCards.length > 3 && <details className="more-dishes">
+                            <summary><span>Show {restaurantCards.length - 3} more restaurants</span><span>Show fewer restaurants</span></summary>
+                            <div className="results restaurant-results">{restaurantCards.slice(3)}</div>
+                          </details>}
+                        </section>;
+                      })()}
                       {!turn.reply.error && !turn.reply.meal_plan && !turn.reply.dishes.length &&
                         turn.reply.tools_executed?.some(tool => tool === "search_restaurants" || tool === "get_menu") &&
                         <p className="recommendation-empty">Try changing your budget, city, or food preferences.</p>}
@@ -894,7 +915,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
               </Button>
               <Button className="send" type="submit" aria-label={responding ? "Sending message" : "Send message"} disabled={busy || expired || !draft.trim() || !loaded}><Icon name="up" size={20} /></Button>
             </form>
-            <p id="composer-help"><span className="desktop-only">Enter to send <span aria-hidden="true"> / </span> Shift+Enter for a new line</span><span role="status">{voiceStatus || (listening ? "Listening?" : "Orders are simulated")}</span></p>
+            <p id="composer-help"><span className="desktop-only">Enter to send <span aria-hidden="true"> / </span> Shift+Enter for a new line</span><span role="status">{voiceStatus || (listening ? "Listening…" : "Orders are simulated")}</span></p>
           </div>
         </main>
         {cartVisible && <aside className="cart-panel" aria-labelledby="cart-title">
@@ -909,14 +930,26 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
         </aside>}
       </div>
     </div>
-    <Drawer title="Navigation" side="left" open={drawer === "nav"} onClose={() => setDrawer(null)}>{navigation}</Drawer>
+    <Drawer title="Twiggy Genie" className="nav-drawer" icon={<Icon name="spark" size={18} />} side="left" open={drawer === "nav"} onClose={() => setDrawer(null)}>
+      <div className="drawer-body nav-drawer-body">
+        {navigation}
+        {conversationList}
+        <section className="nav-drawer-links" aria-label="Account and orders">
+          <Button className="nav-item" onClick={() => openLocationDialog()}><Icon name="location" size={18} /><span>{city ? `Delivering to ${city}` : "Set delivery location"}</span></Button>
+          <Button className="nav-item" onClick={() => openOrders()}><Icon name="orders" size={18} /><span>My Orders</span></Button>
+          <Button className="nav-item" onClick={() => openPanel("account")}><Icon name="user" size={18} /><span>Profile & preferences</span></Button>
+        </section>
+      </div>
+    </Drawer>
     <nav className="bottom-nav" aria-label="Quick navigation">
-      <Button aria-current={drawer === null && panel === null ? "page" : undefined} onClick={() => input.current?.focus()}><Icon name="chat" />Chat</Button>
-      <Button onClick={() => profile ? setDrawer("cart") : setAuthDialogOpen(true)}><Icon name="cart" />Cart{count > 0 ? ` (${count})` : ""}</Button>
-      <Button onClick={() => openOrders()}><Icon name="orders" />Orders</Button>
-      <Button onClick={() => openPanel("account")}><Icon name="user" />Profile</Button>
+      <Button aria-current={drawer === null && panel === null ? "page" : undefined} onClick={() => { setDrawer(null); setPanel(null); input.current?.focus(); }}><Icon name="chat" /><span>Chat</span></Button>
+      <Button aria-current={drawer === "cart" ? "page" : undefined} aria-label={count > 0 ? `Cart, ${count} items` : "Cart"} onClick={() => profile ? setDrawer("cart") : setAuthDialogOpen(true)}><span className="bottom-nav-icon"><Icon name="cart" />{count > 0 && <Badge>{count}</Badge>}</span><span>Cart</span></Button>
+      <Button aria-current={panel === "orders" ? "page" : undefined} onClick={() => openOrders()}><Icon name="orders" /><span>Orders</span></Button>
+      <Button aria-current={panel === "account" ? "page" : undefined} onClick={() => openPanel("account")}><Icon name="user" /><span>Profile</span></Button>
     </nav>
-    <Drawer title="Your cart" open={drawer === "cart"} onClose={() => setDrawer(null)}>{showError}{cartContent}</Drawer>
+    <Drawer title="Your cart" className="cart-drawer" open={drawer === "cart"} onClose={() => setDrawer(null)}>
+      <div className="drawer-body">{showError}{cartContent}</div>
+    </Drawer>
     <Dialog title="Where should we deliver?" className="location-dialog" icon={<Icon name="location" size={22} />}
       open={drawer === "location"} onClose={() => {
       if (!busy) { setDrawer(null); setPreviewAfterLocation(false); }

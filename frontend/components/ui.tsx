@@ -31,6 +31,7 @@ export function Dialog({ title, open, onClose, children, className = "", icon }:
 
   return (
     <dialog ref={ref} aria-label={title} className={`dialog ${className}`}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <div className="dialog-heading">
         {icon && <span className="dialog-heading-icon" aria-hidden="true">{icon}</span>}
@@ -43,8 +44,8 @@ export function Dialog({ title, open, onClose, children, className = "", icon }:
 }
 
 export function Drawer(props: Parameters<typeof Dialog>[0] & { side?: "left" | "right" }) {
-  const { side = "right", ...dialog } = props;
-  return <Dialog {...dialog} className={`drawer drawer-${side}`} />;
+  const { side = "right", className = "", ...dialog } = props;
+  return <Dialog {...dialog} className={`drawer drawer-${side} ${className}`.trim()} />;
 }
 
 export function Skeleton({ label = "Loading" }: { label?: string }) {

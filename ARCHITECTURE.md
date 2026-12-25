@@ -8,12 +8,12 @@ flowchart LR
   Vercel[Vercel Next.js frontend]
   Render[Render FastAPI backend + MCP]
   DB[(Supabase PostgreSQL)]
-  AI[Cloudflare Workers AI\n@cf/zai-org/glm-4.7-flash]
+  AI["Cloudflare Workers AI<br/>@cf/zai-org/glm-4.7-flash"]
   Browser -->|HTTPS, same-origin UI/API proxy| Vercel
   Vercel -->|HTTPS, TWIGGY_API_URL| Render
   Browser -->|HTTPS + MCP bearer token| Render
   Render -->|SQLAlchemy / TLS| DB
-  Render -->|OpenAI-compatible HTTPS\nserver-side credentials| AI
+  Render -->|"OpenAI-compatible HTTPS<br/>server-side credentials"| AI
 ```
 
 The frontend is a Next.js app. Its server-side API route proxies browser requests to FastAPI through `TWIGGY_API_URL`; the backend does not need broad browser CORS for that path. External MCP clients connect to the same FastAPI service at `/mcp`. PostgreSQL is authoritative for account, catalog, cart, preview and order state. Inference is advisory and never supplies authoritative prices or availability.
@@ -22,28 +22,75 @@ The frontend is a Next.js app. Its server-side API route proxies browser request
 
 ```mermaid
 erDiagram
-  USER ||--o| PREFERENCE : has
-  USER ||--o| CART : owns
-  CART ||--o{ CART_ITEM : contains
-  DISH ||--o{ CART_ITEM : selected
-  RESTAURANT ||--o{ DISH : offers
-  USER ||--o{ PREVIEW : requests
-  PREVIEW ||--o| ORDER : becomes
-  USER ||--o{ ORDER : owns
-  ORDER ||--o{ ORDER_ITEM : contains
-  DISH ||--o{ ORDER_ITEM : references
-  ORDER ||--o{ STATUS_EVENT : records
+  users ||--o| preferences : "stores profile"
+  users ||--o| carts : "owns active cart"
+  carts ||--o{ cart_items : "contains"
+  dishes ||--o{ cart_items : "selected in"
+  restaurants ||--o{ dishes : "offers"
+  users ||--o{ order_previews : "requests"
+  order_previews ||--o| orders : "places idempotent"
+  users ||--o{ orders : "owns"
+  orders ||--o{ order_items : "snapshots"
+  dishes ||--o{ order_items : "references"
+  orders ||--o{ order_status_history : "records"
 
-  USER { int id PK; string email; string password_hash }
-  PREFERENCE { int user_id PK_FK; json profile }
-  RESTAURANT { string id PK; json raw_catalog_record }
-  DISH { string id PK; string restaurant_id FK; int price_paise; json raw_catalog_record }
-  CART { int user_id PK_FK; int version }
-  CART_ITEM { int user_id PK_FK; string dish_id PK_FK; int quantity }
-  PREVIEW { string id PK; int user_id FK; int version; int expires; json quote; bool confirmed }
-  ORDER { string id PK; int user_id FK; string preview_id FK_UQ; int created; json quote; string status }
-  ORDER_ITEM { string order_id PK_FK; string dish_id PK_FK; int quantity; int unit_price_paise }
-  STATUS_EVENT { int id PK; string order_id FK; string status; int timestamp }
+  users {
+    int id PK
+    string email UK "max 254 chars"
+    string password "hashed"
+  }
+  preferences {
+    int user_id PK, FK
+    json profile "diet, allergies, budget, coords"
+  }
+  restaurants {
+    string id PK "source identifier"
+    json raw "original catalog record"
+  }
+  dishes {
+    string id PK "source identifier"
+    string restaurant_id FK
+    int price "integer paise"
+    json raw "original catalog record"
+  }
+  carts {
+    int user_id PK, FK
+    int version "optimistic/row lock"
+  }
+  cart_items {
+    int user_id PK, FK
+    string dish_id PK, FK
+    int quantity
+  }
+  order_previews {
+    string id PK
+    int user_id FK
+    int version "matched cart version"
+    int expires "unix timestamp"
+    json quote "computed totals & ETA"
+    bool confirmed "REST approval"
+    bool chat_accepted "high-value chat stage"
+  }
+  orders {
+    string id PK
+    int user_id FK
+    string preview_id FK, UK "prevents duplicate orders"
+    int created "unix timestamp"
+    json quote "immutable snapshot"
+    string status "lifecycle state"
+  }
+  order_items {
+    string order_id PK, FK
+    string dish_id PK, FK
+    int quantity
+    int unit_price "integer paise at checkout"
+  }
+  order_status_history {
+    int id PK
+    string order_id FK "unique with status"
+    string status "unique with order_id"
+    int timestamp "unix timestamp"
+  }
 ```
 
 The catalog importer preserves source JSON records and stable IDs while storing normalized integer-paise prices for validation. Preference profile values, quote snapshots and order totals are JSON payloads. Cart/order item rows preserve dish references and quantities; order item unit prices are recorded at checkout. `preview_id` is unique on orders to prevent duplicate placement.
