@@ -53,6 +53,7 @@ The catalog importer preserves source JSON records and stable IDs while storing 
 - REST verifies a REST-audience JWT. MCP transport verifies an MCP-audience JWT. The authenticated user ID is passed to shared services; service queries and mutations scope user-owned data to that ID.
 - Passwords and tokens do not enter model context. The frontend stores its REST token in an HTTP-only cookie. MCP bearer tokens are supplied by authenticated clients.
 - REST and MCP invoke the same commerce services. Cart mutations, previews and checkout use row locks/transactions. Checkout rechecks the quote, consumes the cart and records order plus initial status event atomically; a unique preview reference supports idempotency.
+- Carts may contain dishes from multiple restaurants. Each line is validated against its persisted restaurant, and delivery estimates are aggregated for the quote.
 - Prices and restaurant/dish availability come from persisted catalog records. Money is represented in integer paise. User diet/allergy/budget constraints are validated by deterministic services at discovery and commerce boundaries.
 - Checkout requires explicit consent recorded against a valid preview before placement. Tracking and cancellation verify ownership and eligible state transitions.
 - MCP `Host` and browser `Origin` restrictions are configured with `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`; production values must be exact deployed hosts/origins.
@@ -80,7 +81,7 @@ sequenceDiagram
   Note over W,C: Confirmation is checked by Commerce before place_order
 ```
 
-The provider adapter in `backend/app/model.py` is selected with `MODEL_PROVIDER`. Production is configured for Cloudflare Workers AI using the OpenAI-compatible endpoint and `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash`. Groq and Ollama remain selectable alternatives. API credentials stay in the backend environment. Intent extraction/tool selection may be model-assisted; services validate all arguments and derive commerce facts from the database. Simple supported search requests can take a deterministic path and avoid an inference call. Follow-up suggestions can be formed from verified results without another call.
+The provider adapter in `backend/app/model.py` is selected with `MODEL_PROVIDER`. Docker Compose defaults to host Ollama for local development; production is configured for Cloudflare Workers AI using the OpenAI-compatible endpoint and `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash`. Groq remains another selectable alternative. API credentials stay in the backend environment. Intent extraction/tool selection may be model-assisted; services validate all arguments and derive commerce facts from the database. Simple supported search requests can take a deterministic path and avoid an inference call. Follow-up suggestions can be formed from verified results without another call.
 
 ## Technical decisions and trade-offs
 
@@ -100,5 +101,3 @@ The provider adapter in `backend/app/model.py` is selected with `MODEL_PROVIDER`
 3. **Supabase:** provision PostgreSQL and use a TLS-required SQLAlchemy URL (`postgresql+psycopg://...?...sslmode=require`). Use a direct connection when reachable from Render; otherwise validate the Supabase session-mode pooler for the persistent Render service. Run `alembic upgrade head`, then run `python -m scripts.import_data <path-to-data>` once from a trusted checkout that can read the original root `data/` files. The backend image intentionally does not contain that dataset and startup does not import it.
 4. **Cloudflare Workers AI:** provide account ID, API token and model only to the Render backend. Keep billing settings within the chosen free allocation; the application cannot report the remaining account quota.
 5. Verify HTTPS, registration/login cookies, database readiness, dataset counts, one-user isolation, commerce guardrails and authenticated MCP from clean sessions. Public live-link/incognito status stays pending until an actual deployment is tested.
-
-No production services, database, migration, import or live model call were exercised during the documentation/configuration preparation.

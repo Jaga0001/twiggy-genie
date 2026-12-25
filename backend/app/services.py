@@ -254,43 +254,45 @@ def quote(db, user_id, validate=False, delivery=False, filters=None):
     rows = items(db, user_id)
     profile = preferences(db, user_id)
     subtotal = sum(item.quantity * dish.price for item, dish in rows)
+    restaurant_ids = {dish.restaurant_id for _, dish in rows}
+    restaurants = {key: db.get(Restaurant, key).raw for key in restaurant_ids}
     # The Day 1 simulator charges no delivery fee, tax, or platform fee.
     result = {
         "items": [{"dish_id": dish.id, "name": dish.raw["name"], "quantity": item.quantity,
                    "unit_price_paise": dish.price, "line_total_paise": dish.price * item.quantity}
                   for item, dish in rows],
-        "restaurant_id": rows[0][1].restaurant_id if rows else None,
+        "restaurant_id": next(iter(restaurant_ids)) if len(restaurant_ids) == 1 else None,
         "subtotal_paise": subtotal, "delivery_fee_paise": 0, "tax_paise": 0,
         "platform_fee_paise": 0, "total_paise": subtotal, "currency": "INR",
     }
     if validate:
         if not rows:
             raise HTTPException(422, "Cart is empty")
-        restaurant = db.get(Restaurant, result["restaurant_id"]).raw
-        if restaurant["is_open"] is not True:
-            raise HTTPException(422, "Restaurant is closed")
-        if profile.city and profile.city.casefold() != restaurant["city"].casefold():
-            raise HTTPException(422, "Restaurant is outside the delivery city")
+        for restaurant in restaurants.values():
+            if restaurant["is_open"] is not True:
+                raise HTTPException(422, "Restaurant is closed")
+            city = filters.city if filters and filters.city else profile.city
+            if city and city.casefold() != restaurant["city"].casefold():
+                raise HTTPException(422, "Restaurant is outside the delivery city")
         for _, dish in rows:
-            if dish.restaurant_id != result["restaurant_id"]:
-                raise HTTPException(422, "A cart can contain dishes from one restaurant")
             check_availability(dish)
             check_dish(dish.raw, profile.diet, profile.allergens)
         check_budget(subtotal, profile.budget_paise)
         if filters:
-            if not matches_restaurant(restaurant, profile, filters):
-                raise HTTPException(422, "Cart restaurant does not match the request")
             check_budget(subtotal, filters.budget_paise)
-            # Name and spice are discovery filters; safety constraints apply to the whole cart.
-            criteria = filters.criteria
-            if criteria:
-                filters = filters.model_copy(update={"criteria": criteria.model_copy(update={
-                    "dish": "", "min_spice": None, "category": None,
-                })})
+            # Discovery filters apply to the added dish; dietary and budget constraints cover the cart.
+            criteria = filters.criteria.model_copy(update={
+                "dish": "", "restaurant": "", "min_spice": None, "category": None,
+            }) if filters.criteria else None
+            filters = filters.model_copy(update={"cuisine": "", "criteria": criteria})
             for item, dish in rows:
-                check_criteria(dish, restaurant, profile, filters, item.quantity)
+                check_criteria(dish, restaurants[dish.restaurant_id], profile, filters, item.quantity)
         if delivery:
-            result["eta_minutes"] = eta(restaurant, profile, max(dish.raw["prep_minutes"] for _, dish in rows))
+            result["eta_minutes"] = max(
+                eta(restaurant, profile, max(dish.raw["prep_minutes"] for _, dish in rows
+                                             if dish.restaurant_id == restaurant_id))
+                for restaurant_id, restaurant in restaurants.items()
+            )
             result["delivery_location"] = [profile.latitude, profile.longitude]
     return result
 
@@ -298,8 +300,10 @@ def quote(db, user_id, validate=False, delivery=False, filters=None):
 def add_to_cart(user_id, request):
     with Session.begin() as db:
         cart = lock_cart(db, user_id)
-        if db.get(Dish, request.dish_id) is None:
+        dish = db.get(Dish, request.dish_id)
+        if dish is None:
             raise HTTPException(404, "Dish not found")
+        restaurant = db.get(Restaurant, dish.restaurant_id).raw
         item = db.get(CartItem, (user_id, request.dish_id))
         if item is None:
             item = CartItem(user_id=user_id, dish_id=request.dish_id, quantity=0)
@@ -307,6 +311,11 @@ def add_to_cart(user_id, request):
         quantity = request.quantity if request.mode == "set" else item.quantity + request.quantity
         if not 1 <= quantity <= 99:
             raise HTTPException(422, "Invalid cart quantity")
+        if request.filters:
+            profile = preferences(db, user_id)
+            if not matches_restaurant(restaurant, profile, request.filters):
+                raise HTTPException(422, "Dish does not match the request")
+            check_criteria(dish, restaurant, profile, request.filters, quantity)
         item.quantity = quantity
         cart.version += 1
         db.flush()

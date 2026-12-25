@@ -94,6 +94,30 @@ def test_guardrails(client):
     assert client.get("/cart", headers=headers).json()["items"] == []
 
 
+def test_cart_accepts_dishes_from_multiple_restaurants(client):
+    headers, _ = register(client)
+    profile(client, headers)
+    with Session.begin() as db:
+        restaurant = db.get(Restaurant, "R002")
+        restaurant.raw = {**restaurant.raw, "is_open": True}
+        db.get(Dish, "D0001").price = 1_000
+        db.get(Dish, "D0005").price = 2_000
+
+    assert add(client, headers, "D0001").status_code == 200
+    assert add(client, headers, "D0005").status_code == 200
+    cart = client.get("/cart", headers=headers).json()
+    assert {item["dish_id"] for item in cart["items"]} == {"D0001", "D0005"}
+    assert cart["restaurant_id"] is None and cart["total_paise"] == 3_000
+
+    preview = client.post("/order-previews", headers=headers).json()
+    assert preview["restaurant_id"] is None and preview["eta_minutes"] == 10
+    preview_id = preview["preview_id"]
+    assert confirm(client, headers, preview_id).status_code == 200
+    assert client.post("/orders", headers=headers, json={"preview_id": preview_id}).status_code == 200
+    order = client.get("/orders", headers=headers).json()[0]
+    assert {item["dish_id"] for item in order["items"]} == {"D0001", "D0005"}
+
+
 def test_confirmation_input_and_secret_redaction(client):
     headers, mcp_token = register(client)
     profile(client, headers)

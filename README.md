@@ -1,36 +1,41 @@
 # Twiggy Genie
 
-## Project overview
+Twiggy Genie is a conversational food discovery and simulated ordering app built for the India Open AI competition. It uses the supplied restaurant catalog, deterministic commerce services and an assistant interface to help people find and compare meals, manage a cart and place a simulated order.
 
-Twiggy Genie is a food discovery and simulated ordering assistant built for the India AI Open Twiggy Commerce challenge. It combines a Next.js chat interface, a FastAPI commerce API, an authenticated Streamable HTTP MCP server, PostgreSQL persistence, and Cloudflare Workers AI. Catalog records and commerce rules remain authoritative; the model helps interpret conversational requests.
+| Service | URL |
+| --- | --- |
+| Live application | https://twiggy-genie-gold-rho.vercel.app |
+| Backend | https://twiggy-genie-k8ek.onrender.com |
+| Remote MCP | https://twiggy-genie-k8ek.onrender.com/mcp |
 
-## Implemented features
+The owner confirms the deployed application is working. Independent runtime, incognito and production database checks have not been completed in this repository review.
 
-- Account registration, sign-in, profile and food preferences.
-- Restaurant and dish discovery across the supplied catalog, with dietary, location and budget filters.
-- Conversational recommendations, dish comparison, meal planning and follow-up suggestions.
-- Persistent per-user cart, quote preview, explicit checkout confirmation, order history, tracking and cancellation.
-- Eight authenticated MCP tools sharing the same commerce services and guardrails as REST.
-- Cloudflare Workers AI provider support, with Groq and local Ollama as selectable alternatives.
+## Problem and solution
 
-## Feature status
+Food catalogs can be difficult to search when a request combines cuisine, diet, allergies, location and budget. Twiggy Genie provides a chat-based discovery flow over the original 120-restaurant, 3,000-dish dataset. Model output helps interpret requests; persisted catalog data and shared commerce services determine prices, eligibility, cart contents and order state.
 
-| Area | Status | Evidence / limitation |
-| --- | --- | --- |
-| Auth, profile and account isolation | Implemented; local tests pass | Production identity flow is not deployed or verified. |
-| Catalog discovery and commerce lifecycle | Implemented; deterministic local tests pass | Ordering is simulated; no restaurant fulfillment integration. |
-| MCP endpoint and eight tools | Implemented; protocol tests pass | Production host/origin allowlists still need deployment values. |
-| Conversational Genie | Implemented; historical model evaluations below | Current GLM model has not had a live smoke test or full evaluation recorded. |
-| Dataset | Source files verified: 120 restaurants and 3,000 dishes | Production database import is pending. |
-| Production deployment | Configuration documented below | Vercel, Render and Supabase deployment and incognito verification are pending. |
+## Features and status
+
+| Feature | Implementation status |
+| --- | --- |
+| Registration, sign-in, profile preferences and account-scoped data | Implemented; local tests have passed. Production identity isolation has not been independently verified. |
+| Restaurant and dish search, menus, comparison and budget planning | Implemented against the supplied catalog. |
+| Cart, quote preview, explicit confirmation, simulated order, tracking and cancellation | Implemented with deterministic service validation. No real payment or fulfillment. |
+| Remote authenticated MCP | Eight tools implemented at `/mcp`; remote deployment connectivity not independently verified. |
+| Cloudflare Workers AI | Configured model: `@cf/zai-org/glm-4.7-flash`. No live GLM evaluation is recorded. |
+| Catalog source | Source checker previously verified 120 restaurants and 3,000 dishes. Production database counts are unverified. |
+
+## Technology
+
+Next.js and TypeScript frontend; Python, FastAPI and SQLAlchemy backend; PostgreSQL with Alembic migrations; Streamable HTTP MCP; Cloudflare Workers AI. Groq and Ollama remain configurable alternatives. Docker Compose supports local development.
 
 ## Local setup
 
-Requirements: Docker Compose, Python 3.12 for host-side checks, and Node.js 20.9+ for a host-side frontend.
+Requirements: Docker Compose, Ollama running on the host, Python 3.12 for host checks, and Node.js 20.9+ for frontend checks.
 
-1. Copy `.env.example` to `.env` and create a unique `POSTGRES_PASSWORD` and `JWT_SECRET` (at least 32 random bytes). Do not commit `.env`.
-2. Set Cloudflare values as described in [Inference configuration](#inference-configuration). Credentials belong only in the ignored root `.env` or a private process environment.
-3. Initialize the database and original catalog data, then start the app:
+1. Copy `.env.example` to `.env`. Set a unique `POSTGRES_PASSWORD` and `JWT_SECRET` (at least 32 random bytes). Keep `.env` private.
+2. Pull the configured local model with `ollama pull qwen3:4b-instruct-2507-q4_K_M`. Keep Ollama running. The sample uses `MODEL_PROVIDER=ollama` and `OLLAMA_BASE_URL=http://host.docker.internal:11434`; adjust the host URL if your Docker setup uses a different host gateway.
+3. From the repository root, initialize and start the local stack. Cloudflare credentials are not needed for local Docker:
 
 ```powershell
 docker compose up -d --wait db
@@ -40,82 +45,83 @@ docker compose run --rm backend python -m scripts.import_data /data
 docker compose up -d --build --wait
 ```
 
-Open the app at `http://localhost:3000`, the REST docs at `http://localhost:8000/docs`, or authenticated MCP at `http://localhost:8000/mcp`. The importer reads the root `data/` directory mounted read-only at `/data`. Run the import once per fresh database.
+Open `http://localhost:3000`. FastAPI docs are at `http://localhost:8000/docs`; local MCP is `http://localhost:8000/mcp`. The importer reads the root `data/` directory mounted at `/data`. Import once into a fresh database.
 
-For host-side tests, install `backend/requirements-dev.txt` in a virtual environment, run `backend/scripts/check_sources.py`, then run `pytest -q` from `backend/`. Frontend checks from `frontend/` are `npm run lint`, `npm run typecheck`, and `npm run build`.
+For backend checks, install `backend/requirements-dev.txt`, run `backend/scripts/check_sources.py`, then run `pytest -q` from `backend/`. From `frontend/`, run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`.
 
 ## Environment configuration
 
-`.env.example` lists local Compose settings and safe empty secret placeholders. Compose passes provider credentials only to the backend. Set these values for Cloudflare:
+`.env.example` selects the local Ollama provider and contains safe placeholders. For local Docker, set only the PostgreSQL password and JWT secret; Ollama runs on the host and needs no API key. Configure these values in the ignored root `.env`:
 
-| Variable | Local default / example | Purpose |
-| --- | --- | --- |
-| `MODEL_PROVIDER` | `cloudflare` | Selects the inference adapter. |
-| `CLOUDFLARE_MODEL` | `@cf/zai-org/glm-4.7-flash` | Currently selected Workers AI model. |
-| `CLOUDFLARE_ACCOUNT_ID` | Empty placeholder | Cloudflare account identifier; backend only. |
-| `CLOUDFLARE_API_TOKEN` | Empty placeholder | Workers AI API token; backend only. |
-| `POSTGRES_PASSWORD` | Empty placeholder | Local Compose PostgreSQL password. |
-| `JWT_SECRET` | Empty placeholder | Token signing secret; generate a unique value of at least 32 bytes. |
-| `MCP_ALLOWED_HOSTS` | Localhost patterns | Host header allowlist for MCP; set the exact production backend host. |
-| `MCP_ALLOWED_ORIGINS` | Localhost patterns | Browser origins allowed by MCP; set only required production origins. |
-
-Alternative providers: set `MODEL_PROVIDER=groq` and `GROQ_API_KEY` (optionally `GROQ_MODEL`), or `MODEL_PROVIDER=ollama` and `OLLAMA_BASE_URL` / `OLLAMA_MODEL`. Cloudflare remains the selected default. No provider credentials should be placed in frontend variables, `NEXT_PUBLIC_*`, images, logs, or Git.
-
-## Demo account and reviewer login
-
-There is no seeded shared demo login in this repository. For an isolated demo, deploy or run a dedicated staging database, open the registration page, and register a separate reviewer account using an email address and password supplied by the reviewer or submission owner. Sign in with those same credentials. Do not reuse a personal or production account, commit credentials, or publish credentials in this README. Each reviewer account has its own profile, cart, previews and orders.
-
-## AI usage log and evaluation evidence
-
-The current configured provider/model is Cloudflare Workers AI `@cf/zai-org/glm-4.7-flash` (confirmed by local configuration and the prior deployment audit). **No live inference usage or evaluation result for GLM-4.7-flash is recorded here.** The following results are historical and identify the actual tested models:
-
-| Date/report | Model tested | Actual result |
-| --- | --- | --- |
-| Groq migration evaluation, [report](docs/GROQ_MIGRATION_REPORT.md) | Groq `openai/gpt-oss-20b` | 40 intents executed, 37 passed (92.5%); 48 chat turns, 35 model attempts; 27,163 input and 4,809 output tokens; mean 612.9 ms, median 674 ms, p95 814 ms. Separate multi-turn run: 55/55, 11 inference requests, 10,392 tokens. Historical provider results, not current GLM quality or latency. |
-| Cloudflare targeted smoke, [report](docs/CLOUDFLARE_MIGRATION_REPORT.md) | Cloudflare `@cf/openai/gpt-oss-20b` | Structured extraction, function calling, greeting and app-level search passed in that smoke. App search measured 2,422 ms and 864 input / 512 output tokens. This was before the current GLM configuration; it is not GLM evidence. |
-| Current Cloudflare GLM | Cloudflare `@cf/zai-org/glm-4.7-flash` | Selected in the local environment and Compose default. Live smoke and full evaluation: **not run / unverified**. |
-
-No live inference was made as part of the documentation/configuration fixes. See the reports above for the test boundaries and limitations. Historical evaluation artifacts may describe earlier source revisions and must not be used as a current-model score.
-
-## REST and MCP interfaces
-
-The MCP endpoint is `POST /mcp` using Streamable HTTP and an MCP-audience bearer token returned by login. Tool schemas and contracts are maintained in [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md). All eight tools are:
-
-| Tool | Purpose |
+| Variable | Purpose |
 | --- | --- |
-| `search_restaurants` | Find restaurants and eligible dishes by city, cuisine, diet, budget and availability. |
-| `get_menu` | Read a restaurant menu with optional catalog filters. |
-| `add_to_cart` | Add or set a dish quantity, subject to catalog and guardrail validation. |
-| `view_cart` | Read the authenticated user's cart. |
-| `preview_order` | Create an expiring quote from the current cart and constraints. |
-| `place_order` | Place an order from a valid, explicitly confirmed preview. |
-| `track_order` | Read status for an order owned by the authenticated user. |
-| `cancel_order` | Cancel an eligible order owned by the authenticated user. |
+| `MODEL_PROVIDER=ollama` | Local Compose provider. |
+| `OLLAMA_BASE_URL=http://host.docker.internal:11434` | Ollama host endpoint reachable from the backend container. |
+| `OLLAMA_MODEL=qwen3:4b-instruct-2507-q4_K_M` | Model pulled on the host. |
+| `POSTGRES_PASSWORD` | Local Compose database password. |
+| `JWT_SECRET` | Unique signing secret; never commit or log. |
+| `MCP_ALLOWED_HOSTS`, `MCP_ALLOWED_ORIGINS` | Local Compose host/origin allowlists; set exact deployed values in production. |
 
-REST endpoints include `/health`, `/auth/register`, `/auth/login`, `/profile`, `/restaurants/search`, `/restaurants/{restaurant_id}/menu`, `/cart`, `/cart/items`, `/order-previews`, `/orders`, and order tracking/cancellation routes. The chat surface uses `/chat` and `/chat/health`. See [docs/API.md](docs/API.md) for exact methods, paths and request contracts. Existing paths and MCP names are part of the interface and should remain stable.
+Cloudflare Workers AI remains the configured production provider. On Render set `MODEL_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_MODEL=@cf/zai-org/glm-4.7-flash`; these values are backend-only and are not needed by the local Docker setup. Groq is also configurable with `MODEL_PROVIDER=groq` and `GROQ_API_KEY`. Never put provider secrets in frontend variables, `NEXT_PUBLIC_*`, images, logs or Git.
 
-## Deployment
+## Database migrations and catalog import
 
-Production topology and request/security flows are in [ARCHITECTURE.md](ARCHITECTURE.md). Use Vercel for the Next.js frontend, Render for the FastAPI/MCP container, Supabase PostgreSQL for persistence, and Cloudflare Workers AI for inference. No deployment has been performed.
+Apply schema migrations and import source data from the repository root as shown in Local setup. `alembic upgrade head` applies the existing migration chain. `python -m scripts.import_data /data` imports the original data files. Do not import user accounts, conversations, carts or orders from a local development database. Preserve the source files and IDs. Production migration and import completion are not verified; see [the production database record](docs/PRODUCTION_DATABASE_REPORT.md).
 
-1. Provision Vercel, Render and Supabase projects; keep billing settings within the selected free allocations.
-2. Set Vercel `TWIGGY_API_URL` to the Render HTTPS backend base URL.
-3. Set Render `PORT=8000` (the container command listens on 8000), `DATABASE_URL`, `JWT_SECRET`, Cloudflare variables, `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`. Set exact hostnames; do not use broad wildcards in production.
-4. From a trusted checkout/one-off migration environment with the `data/` directory, run `alembic upgrade head`, then `python -m scripts.import_data <path-to-data>` against the production Supabase URL. The backend image does not include `data/`; startup does not automatically migrate or import.
-5. Verify HTTPS, login cookies, health, registration, isolated-user access, catalog import, commerce and authenticated MCP from a clean/incognito session. Keep the public live link and incognito verification **PENDING** until completed.
+## Reviewer account
 
-Production variable names and provider setup are listed in [docs/PRE_DEPLOYMENT_FIXES_REPORT.md](docs/PRE_DEPLOYMENT_FIXES_REPORT.md). Supabase direct connectivity may require IPv6; use and validate its session-mode pooler when the Render network cannot reach the direct endpoint. Apply schema migrations before starting traffic and do not run the dataset import on every deploy.
+There is no seeded shared reviewer login. Register a dedicated account from the live app or local registration page. The competition owner should provide credentials privately to reviewers if a shared account is required. Do not reuse a personal account or publish credentials here. Each account's profile, cart, previews and orders are user-scoped.
+
+## MCP tools
+
+Connect an MCP client to `https://twiggy-genie-k8ek.onrender.com/mcp` using Streamable HTTP and a bearer token from an authenticated account's `mcp_token`. Anonymous access is not supported. Exact schemas and contract notes are in [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md).
+
+| Tool | Responsibility |
+| --- | --- |
+| `search_restaurants` | Discover restaurants and eligible dishes. |
+| `get_menu` | Read a restaurant's catalog menu. |
+| `add_to_cart` | Add or set a dish quantity after validation. |
+| `view_cart` | Read the current account's cart. |
+| `preview_order` | Calculate an expiring quote. |
+| `place_order` | Place an explicitly approved valid preview. |
+| `track_order` | Read an owned order and its status. |
+| `cancel_order` | Cancel an eligible owned order. |
+
+## Security and commerce guardrails
+
+REST and MCP authenticate at their transports and share commerce services. User data queries are scoped to the authenticated account. Prices are persisted integer paise; availability and relationships come from catalog records. Dietary, allergy, budget and availability checks are deterministic. Unknown allergy data blocks checkout when relevant. Checkout requires explicit confirmation of a valid preview; high-value orders require a second confirmation. Catalog text is treated as untrusted data. A cart can include dishes from multiple restaurants; each item is still validated and delivery estimates are aggregated. More details: [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
+
+## Evaluation and AI usage
+
+Historical results are provider- and revision-specific. The best-documented full local run used Ollama `qwen3:4b-instruct-2507-q4_K_M`: 39/40 intents, 47/47 scored tool calls, mean 3,865 ms, median 4,063 ms and p95 6,154 ms. It is not a Cloudflare result. A separate Groq `openai/gpt-oss-20b` run scored 37/40 with 44/44 scenario tool calls, mean 613 ms and 27,163 input / 4,809 output tokens. Cloudflare `@cf/openai/gpt-oss-20b` had a small targeted smoke only. Current Cloudflare GLM-4.7-flash live quality, latency and token usage are unknown. The full historical record and raw artifact links are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+AI-assisted development was used for code, debugging, documentation and UI refinement. The project owner also used AI assistance to review deployment readiness. No reliable per-task token or cost ledger is present, so none is claimed. Current production inference accounting was not independently inspected.
+
+## Deployment architecture
+
+```mermaid
+flowchart LR
+  Browser --> Vercel[Next.js on Vercel]
+  Vercel -->|TWIGGY_API_URL over HTTPS| Render[FastAPI and MCP on Render]
+  Render -->|TLS PostgreSQL| Supabase[(Supabase PostgreSQL)]
+  Render -->|server-side API token| CF[Cloudflare Workers AI]
+```
+
+Set `TWIGGY_API_URL` on Vercel. On Render configure `DATABASE_URL`, `JWT_SECRET`, `MODEL_PROVIDER=cloudflare`, Cloudflare account/token/model, and exact `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS`. Use Supabase PostgreSQL with a TLS-required SQLAlchemy-compatible URL; apply Alembic migrations and import the original catalog before traffic. Bind the backend to `0.0.0.0:$PORT` (the current Docker image defaults to port 8000). Keep conversation-serving to a single worker because conversation context is in memory. See [ARCHITECTURE.md](ARCHITECTURE.md) for deployment and request flows.
 
 ## Known limitations
 
-- The participant-specific competition brief was not present in the checkout, so exact brief compliance is unverified.
-- The current GLM configuration has no live inference test or full evaluation result. `/chat/health` reports local configuration only, not upstream availability or quota.
-- Cloudflare remaining free Neurons and billing state were not verified. No paid billing was enabled as part of this work.
-- Conversation state is in memory for a bounded idle window; run a single backend worker until state is shared across workers.
-- Fees and delivery timing are simulated. There is no restaurant fulfillment or stock integration.
-- Production database migration/import, deployment, public repository visibility and incognito verification remain pending.
+- The participant-specific official brief was not present in the checkout; exact compliance is unverified.
+- Owner confirms the deployed app works, but this review did not independently verify runtime routes, incognito behavior, authentication isolation or MCP calls.
+- Production database migrations/import and exact catalog counts are unverified.
+- Current GLM has no recorded live smoke or full evaluation; remaining Cloudflare free quota and billing state are not known here.
+- In-memory conversation state is lost on restart and is not shared across workers.
+- Delivery, fees and order fulfillment are simulated; no payment, stock or dispatch integration exists.
+- A tracked historical SQLite database contains email-shaped personal data. Its exposure and Git history need owner-directed security remediation before public release. No history rewrite was performed.
+- No repository license file was found; dataset reuse terms are described only by the supplied materials.
 
 ## Documentation
 
-- [Architecture](ARCHITECTURE.md) · [REST API](docs/API.md) · [MCP tools](docs/MCP_TOOLS.md) · [Guardrails](docs/GUARDRAILS.md)
-- [Pre-deployment audit](docs/PRE_DEPLOYMENT_REPORT.md) · [Cleanup report](docs/PRE_DEPLOYMENT_CLEANUP_REPORT.md) · [Fixes report](docs/PRE_DEPLOYMENT_FIXES_REPORT.md)
+- [Architecture](ARCHITECTURE.md) · [REST API](docs/API.md) · [MCP contracts](docs/MCP_TOOLS.md) · [Guardrails](docs/GUARDRAILS.md) · [Evaluation](docs/EVALUATION.md)
+- [Final submission evidence](docs/FINAL_SUBMISSION_REPORT.md) · [Production database record](docs/PRODUCTION_DATABASE_REPORT.md) · [GitHub security/release record](docs/GITHUB_RELEASE_REPORT.md)
+- [Dataset documentation](data/README.md) · [Engineering instructions](AGENTS.md)

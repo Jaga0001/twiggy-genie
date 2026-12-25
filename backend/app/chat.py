@@ -110,7 +110,7 @@ async def connect_tools(user_id, reply):
 
 
 def cart_summary(data):
-    items = [f"{item.quantity} Ã— {item.name}" for item in data.items]
+    items = [f"{item.quantity} × {item.name}" for item in data.items]
     rupees, paise = divmod(data.total_paise, 100)
     return f"{', '.join(items)}. Total \u20b9{rupees:,}.{paise:02d}." if items else "Your cart is empty."
 

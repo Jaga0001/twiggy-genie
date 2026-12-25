@@ -1,32 +1,34 @@
 # REST API
 
-After registration or login, click **Authorize** in Swagger at `/docs` and paste the raw `access_token`. Swagger adds the `Bearer` prefix automatically. For direct HTTP requests, send the token in the `Authorization: Bearer <access_token>` header. IDs use the original catalog formats or 32 hex characters for previews and orders.
+FastAPI serves the REST API and MCP transport from the backend. After registration or login, use the returned REST `access_token` as a bearer token. In Swagger at `/docs`, click **Authorize** and paste the raw token; Swagger supplies the `Bearer` prefix.
 
-| Method and path | Body or result |
-| --- | --- |
-| GET /health | Database connectivity |
-| POST /auth/register | email and password, returns REST and MCP tokens |
-| POST /auth/login | email and password |
-| GET /profile | Current preferences |
-| PUT /profile | diet, allergens, city, latitude, longitude, budget_paise |
-| POST /restaurants/search | city, cuisine, diet, budget_paise, open_only |
-| GET /restaurants/{restaurant_id}/menu | Original dish records |
-| POST /cart/items | dish_id and positive quantity |
-| PUT /cart/items/{dish_id} | Set the quantity of an existing line to 1-99, or 0 to remove it. Returns the current cart. |
-| GET /cart | Cart and totals in paise |
-| DELETE /cart | Clears the cart and invalidates exposed quotes |
-| POST /order-previews | Quote with expiry and high-value requirement |
-| POST /order-previews/{preview_id}/confirm | preview_id, password, accept=true, and accept_high_value=true when required |
-| POST /orders | preview_id |
-| GET /orders | Account order history, newest first, with order IDs, placement timestamps, persisted status, item summaries and total paise |
-| GET /orders/{order_id} | Saved cart and totals, placement timestamp, status, ETA, and status timeline |
-| POST /orders/{order_id}/cancel | Cancel before preparation |
+## Routes
 
-Provide delivery coordinates in the profile before previewing. Session tokens expire after one hour. An unknown or foreign order or preview returns 404. A stale preview, expired preview, or ineligible cancellation returns 409.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Backend/database health. |
+| `POST` | `/auth/register` | Create account; returns REST and MCP tokens. |
+| `POST` | `/auth/login` | Authenticate account. |
+| `GET`, `PUT` | `/profile` | Read or update preferences (diet, allergens, city, coordinates, budget in paise). |
+| `POST` | `/restaurants/search` | Search catalog by location, cuisine, diet, budget and availability. |
+| `GET` | `/restaurants/{restaurant_id}/menu` | Read a restaurant menu. |
+| `GET`, `POST`, `PUT`, `DELETE` | `/cart`, `/cart/items`, `/cart/items/{dish_id}` | Read, add/set quantity, or clear the authenticated user's cart. A quantity of zero removes an existing line. |
+| `POST` | `/order-previews` | Create an expiring quote from the cart and delivery location. |
+| `POST` | `/order-previews/{preview_id}/confirm` | Record explicit approval; requires password and `accept=true`, plus `accept_high_value=true` when required. |
+| `POST` | `/orders` | Place an approved, valid preview. |
+| `GET` | `/orders` | List the current user's order history. |
+| `GET` | `/orders/{order_id}` | Read owned order, totals, ETA and status timeline. |
+| `POST` | `/orders/{order_id}/cancel` | Cancel an eligible order before preparation. |
+| `POST` | `/chat` | Authenticated conversational interface. |
+| `GET` | `/chat/health` | Authenticated configured provider/model metadata; does not prove upstream availability or quota. |
+| `DELETE` | `/chat/{conversation_id}` | Remove the caller's in-memory conversation. |
+| `POST` | `/mcp` | Authenticated Streamable HTTP MCP endpoint; see [MCP tools](MCP_TOOLS.md). |
 
-## Chat API
+Money fields use integer paise. Dish and restaurant IDs retain source formats; preview and order IDs are opaque. Unknown or foreign user-owned records return 404. Stale/expired previews and ineligible cancellations return 409. Session tokens expire after one hour.
 
-`POST /chat` requires a REST-audience bearer token. Start with a `message` and retain the returned `conversation_id` for the next turn. Request examples are shown in order.
+## Chat flow
+
+`POST /chat` requires a REST-audience token. Start with a message and retain `conversation_id` for subsequent turns:
 
 ```json
 {"message":"Find vegetarian food in Pune under ₹350"}
@@ -44,10 +46,10 @@ Provide delivery coordinates in the profile before previewing. Session tokens ex
 {"conversation_id":"<conversation_id>","message":"confirm order","preview_id":"<preview_id>"}
 ```
 
-Render `order_preview.items`, currency, `total_paise`, and `expires_at` before offering confirmation. Send the reported `confirmation_required` phrase with the same preview ID only after an explicit user action. Above ₹2,000 the first confirmation yields a second stage with the phrase `confirm high-value order`. If Commerce reports a stale or expired quote, request a fresh preview. Repeating checkout with the same approved preview returns the existing simulated order.
+Render `order_preview.items`, currency, `total_paise` and `expires_at` before asking for confirmation. Send a confirmation phrase only after the user explicitly approves the displayed preview. High-value previews require a second stage. Repeating checkout with the same approved preview returns the existing simulated order.
 
-Responses include `conversation_id`, `assistant_response`, `restaurants`, `dishes`, `cart`, `order_preview`, `confirmation_required`, `order`, `error`, and `tools_executed`. Errors within a turn return the conversation ID and a safe message. Authentication, invalid bodies, unknown conversations, concurrent turns, and capacity errors use normal HTTP status codes. The UI should render catalog strings as text and format integer paise as INR.
+Responses may include `conversation_id`, `assistant_response`, `restaurants`, `dishes`, `cart`, `order_preview`, `confirmation_required`, `order`, `error` and `tools_executed`. Errors within a turn retain a safe message and conversation ID. Authentication and malformed request errors use HTTP status codes. Render catalog text as text, and format integer paise as INR.
 
-Examples of supported follow-ups include “show the menu for Masala Kitchen 17”, “make it two”, “view my cart”, “another option”, “track my order”, and “cancel order <order_id>”. Configure the user's profile before requesting an ETA or preview.
+## Evaluation metrics
 
-For local evaluation, authenticated callers can use `POST /chat?metrics=true`. The response reports model request attempts, input and output counts (prompt_eval_count and eval_count), total_duration in nanoseconds and validated MCP successes. Groq reports client elapsed inference time including transport. Ollama reports its own duration and load time. Missing usage is null. Authenticated GET /chat/health reports the configured provider and model after checking availability.
+For authenticated local evaluation, `POST /chat?metrics=true` reports model request attempts, provider-reported prompt/completion counts, duration and validated tool successes. Missing provider usage is null. Groq elapsed time includes transport; Ollama may report provider duration/load time. These metrics are observational and provider-specific; historical evaluation details are in [docs/EVALUATION.md](EVALUATION.md).
