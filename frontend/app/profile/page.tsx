@@ -7,10 +7,10 @@ import { backendRequest, sessionCookie } from "../backend";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ setup?: string }> }) {
   const token = (await cookies()).get(sessionCookie)?.value;
-  if (!token) redirect("/sign-in?profile=1");
+  if (!token) redirect("/");
 
   const response = await backendRequest("profile", token).catch(() => null);
-  if (response?.status === 401) redirect("/sign-in?profile=1&expired=1");
+  if (response?.status === 401) redirect("/");
   if (!response?.ok) {
     return <main className="account-page">
       <h1>Could not load your profile</h1>

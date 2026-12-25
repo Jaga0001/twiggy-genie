@@ -49,7 +49,7 @@ export function ProfileScreen({ initialProfile, setup }: { initialProfile: Profi
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 401) {
           clearAccountStorage();
-          window.location.replace("/sign-in?profile=1&expired=1");
+          window.location.replace("/");
         } else setSessionState("unavailable");
       }
     }
@@ -68,7 +68,7 @@ export function ProfileScreen({ initialProfile, setup }: { initialProfile: Profi
     {setup && !saved && <p>Choose what works for you. You can edit these preferences later.</p>}
     {saved && <p role="status" className="profile-saved">Preferences saved. <Link href="/">Go to Genie</Link></p>}
     <ProfileForm profile={profile} onSave={updated => { setProfile(updated); setSaved(true); }}
-      onSessionEnded={() => { clearAccountStorage(); window.location.replace("/sign-in?profile=1&expired=1"); }}
-      onSignOut={async () => { await api("auth/logout", "POST"); clearAccountStorage(); window.location.replace("/sign-in"); }} />
+      onSessionEnded={() => { clearAccountStorage(); window.location.replace("/"); }}
+      onSignOut={async () => { await api("auth/logout", "POST"); clearAccountStorage(); window.location.replace("/"); }} />
   </main>;
 }

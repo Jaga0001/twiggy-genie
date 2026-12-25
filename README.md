@@ -70,7 +70,7 @@ Apply schema migrations and import source data from the repository root as shown
 
 ## Reviewer account
 
-There is no seeded shared reviewer login. Register a dedicated account from the live app or local registration page. The competition owner should provide credentials privately to reviewers if a shared account is required. Do not reuse a personal account or publish credentials here. Each account's profile, cart, previews and orders are user-scoped.
+The home screen opens directly to the chat workspace. When signed out, its access dialog provides copy controls and one-click sign-in for the dedicated reviewer account; it can also be closed or used to create a separate account. Treat the reviewer account as shared demo data, not a personal account. Each authenticated account's profile, cart, previews and orders remain user-scoped.
 
 ## MCP tools
 

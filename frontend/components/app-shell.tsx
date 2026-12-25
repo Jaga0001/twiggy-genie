@@ -40,8 +40,60 @@ const pendingLabels = {
   confirm: "Checking confirmation",
 };
 
+const demoCredentials = { email: "test@gmail.com", password: "test-twiggy-genie@2004" };
+
 function Brand() {
   return <span className="brand"><span className="brand-mark"><Icon name="spark" size={20} /></span><span>Twiggy <span className="brand-second">Genie</span></span></span>;
+}
+
+function DemoAccessDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [error, setError] = useState("");
+
+  async function copy(label: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      setError("");
+    } catch {
+      setError("Copy is unavailable here. Select the text and copy it manually.");
+    }
+  }
+
+  async function signIn() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("auth/login", "POST", demoCredentials);
+      window.location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign in. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Dialog title="Sign in to Twiggy Genie" className="demo-access-dialog" icon={<Icon name="user" size={20} />}
+    open={open} onClose={onClose}>
+    <div className="demo-access">
+      <p>Use the reviewer account to open chat, saved preferences and ordering features.</p>
+      <label>Email
+        <span className="demo-credential"><input className="input" readOnly value={demoCredentials.email} aria-label="Test login email" />
+          <Button className="demo-copy" aria-label="Copy test login email" onClick={() => void copy("email", demoCredentials.email)}>{copied === "email" ? "Copied" : "Copy"}</Button>
+        </span>
+      </label>
+      <label>Password
+        <span className="demo-credential"><input className="input" readOnly value={demoCredentials.password} aria-label="Test login password" />
+          <Button className="demo-copy" aria-label="Copy test login password" onClick={() => void copy("password", demoCredentials.password)}>{copied === "password" ? "Copied" : "Copy"}</Button>
+        </span>
+      </label>
+      {error && <ErrorState message={error} />}
+      <Button className="action" disabled={busy} onClick={() => void signIn()}>{busy ? "Signing in…" : "Continue with demo account"}</Button>
+      <a className="demo-register" href="/register">Create your own account</a>
+    </div>
+  </Dialog>;
 }
 
 function comparisonSummary(dishes: Reply["dishes"]) {
@@ -156,7 +208,7 @@ type SpeechSession = {
   onend: () => void;
 };
 
-export function AppShell({ initialProfile }: { initialProfile: Profile }) {
+export function AppShell({ initialProfile }: { initialProfile: Profile | null }) {
   const [expired, setExpired] = useState(false);
   const [scope, setScope] = useState<string | null>(null);
   const [retry, setRetry] = useState("");
@@ -227,7 +279,8 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   }
 
   const [profile, setProfile] = useState<Profile | null>(initialProfile);
-  const [restoredSession, setRestoredSession] = useState<"ready" | "checking" | "unavailable">("ready");
+  const [authDialogOpen, setAuthDialogOpen] = useState(!initialProfile);
+  const [restoredSession, setRestoredSession] = useState<"ready" | "checking" | "unavailable">(initialProfile ? "ready" : "checking");
   const [loaded, setLoaded] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -304,8 +357,9 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
     api<{ has_session: boolean; chat_scope: string | null }>("session").then(async ({ has_session, chat_scope }) => {
       if (!has_session) {
         clearAccountStorage();
-        setRestoredSession("checking");
-        window.location.replace("/sign-in?expired=1");
+        setProfile(null);
+        setAuthDialogOpen(true);
+        setRestoredSession("ready");
         return;
       }
       await loadAccount();
@@ -323,8 +377,9 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
     }).catch(cause => {
       if (cause instanceof ApiError && cause.status === 401) {
         clearAccountStorage();
-        setRestoredSession("checking");
-        window.location.replace("/sign-in?expired=1");
+        setProfile(null);
+        setAuthDialogOpen(true);
+        setRestoredSession("ready");
       } else setError("Could not load your account. Try signing in again.");
     }).finally(() => setLoaded(true));
   }, []);
@@ -356,7 +411,8 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
 
   function expireSession() {
     clearAccount();
-    window.location.replace("/sign-in?expired=1");
+    setAuthDialogOpen(true);
+    setRestoredSession("ready");
   }
 
   useEffect(() => {
@@ -370,7 +426,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
         if (cause instanceof ApiError && cause.status === 401) {
           clearAccountStorage();
           setRestoredSession("checking");
-          window.location.replace("/sign-in?expired=1");
+          window.location.replace("/");
         }
         else setRestoredSession("unavailable");
       }
@@ -390,8 +446,9 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   async function send(message: string, previewId?: string, displayMessage?: string, operation: ChatOperation = "chat") {
     const text = message.trim();
     const visibleMessage = displayMessage ?? text;
-    if (!text || working.current || !loaded || expired) return;
-    if (!profile) return;
+    if (!text || working.current || expired) return;
+    if (!profile) { setAuthDialogOpen(true); return; }
+    if (!loaded) return;
     working.current = true;
     setBusy(true);
     setPending(operation);
@@ -454,7 +511,8 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   }
 
   async function commerce(action: () => Promise<void>) {
-    if (working.current || !profile) return;
+    if (working.current) return;
+    if (!profile) { setAuthDialogOpen(true); return; }
     working.current = true;
     setBusy(true);
     setError("");
@@ -465,7 +523,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   }
 
   function openLocationDialog(forPreview = false) {
-    if (!profile) return;
+    if (!profile) { setAuthDialogOpen(true); return; }
     setLocationCity(SUPPORTED_CITIES.includes(profile.city) ? profile.city : "");
     setError("");
     setPreviewAfterLocation(forPreview);
@@ -522,6 +580,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   }
 
   function openOrders(id?: string) {
+    if (!profile) { setAuthDialogOpen(true); return; }
     if (working.current) return;
     setDrawer(null);
     setError("");
@@ -599,6 +658,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   }
 
   function openPanel(section: Panel) {
+    if (!profile) { setAuthDialogOpen(true); return; }
     setError("");
     setDrawer(null);
     setPanel(section);
@@ -616,11 +676,11 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
   const ideas = [
     { name: `${diet} dishes under ₹${startingBudget}`, prompt: `Find ${diet} dishes under ₹${startingBudget}${city ? ` in ${city}` : ""}`, image: "thali" },
     { name: city ? "Lunch for my preferences" : "Explore restaurants in Pune", prompt: city ? "Suggest lunch matching my food preferences" : "Show restaurants in Pune", image: "street" },
-    ...(city && profile.latitude !== null && profile.longitude !== null
+    ...(profile && city && profile.latitude !== null && profile.longitude !== null
       ? [{ name: "Restaurants near my delivery location", prompt: "Show restaurants near my delivery location", image: "dosa" }] : []),
     { name: "View my cart", prompt: "view my cart", image: "bowl" },
   ];
-  if (restoredSession !== "ready" || !profile) return <main className="account-page" role="status">
+  if (restoredSession !== "ready") return <main className="account-page" role="status">
     <h1>{restoredSession === "checking" || !profile ? "Verifying your session" : "Twiggy Genie is temporarily unavailable"}</h1>
     <p>{restoredSession === "checking" || !profile ? "Please wait while we verify your account." : "We couldn’t verify your session. Refresh to try again."}</p>
   </main>;
@@ -668,9 +728,9 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
       </nav>
       <div className="header-actions">
         <Button ref={cartButton} className="icon-button desktop-only" aria-label={cartVisible ? "Hide cart" : "Show cart"}
-          aria-expanded={cartVisible} onClick={() => setCartVisible(!cartVisible)}><Icon name="cart" />{!cartVisible && count > 0 && <Badge>{count}</Badge>}</Button>
+          aria-expanded={cartVisible} onClick={() => profile ? setCartVisible(!cartVisible) : setAuthDialogOpen(true)}><Icon name="cart" />{!cartVisible && count > 0 && <Badge>{count}</Badge>}</Button>
         <Button className="icon-button mobile-only" aria-label={`Open cart, ${count} items`} aria-haspopup="dialog"
-          onClick={() => setDrawer("cart")}><Icon name="cart" />{count > 0 && <Badge>{count}</Badge>}</Button>
+          onClick={() => profile ? setDrawer("cart") : setAuthDialogOpen(true)}><Icon name="cart" />{count > 0 && <Badge>{count}</Badge>}</Button>
         <Button className="account-button" aria-haspopup="dialog" onClick={() => openPanel("account")}><Icon name="user" size={17} />
           Profile</Button>
       </div>
@@ -836,7 +896,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
     <Drawer title="Navigation" side="left" open={drawer === "nav"} onClose={() => setDrawer(null)}>{navigation}</Drawer>
     <nav className="bottom-nav" aria-label="Quick navigation">
       <Button aria-current={drawer === null && panel === null ? "page" : undefined} onClick={() => input.current?.focus()}><Icon name="chat" />Chat</Button>
-      <Button onClick={() => setDrawer("cart")}><Icon name="cart" />Cart{count > 0 ? ` (${count})` : ""}</Button>
+      <Button onClick={() => profile ? setDrawer("cart") : setAuthDialogOpen(true)}><Icon name="cart" />Cart{count > 0 ? ` (${count})` : ""}</Button>
       <Button onClick={() => openOrders()}><Icon name="orders" />Orders</Button>
       <Button onClick={() => openPanel("account")}><Icon name="user" />Profile</Button>
     </nav>
@@ -894,7 +954,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
         onChangeLocation={() => openLocationDialog()}
         onSessionEnded={expireSession}
         onSignOut={async () => {
-          await api("auth/logout", "POST"); clearAccount(); window.location.replace("/sign-in");
+          await api("auth/logout", "POST"); clearAccount(); setAuthDialogOpen(true); window.location.replace("/");
         }} />}
     </Dialog>
     <Dialog title="Conversations" open={panel === "history"} onClose={() => setPanel(null)}>
@@ -989,6 +1049,7 @@ export function AppShell({ initialProfile }: { initialProfile: Profile }) {
         </>}
       </div>
     </Dialog>
+    <DemoAccessDialog open={authDialogOpen} onClose={() => setAuthDialogOpen(false)} />
     {toast && <div className="cart-toast" role="status" aria-live="polite">{toast}</div>}
   </div>;
 }
