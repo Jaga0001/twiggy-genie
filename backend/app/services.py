@@ -203,20 +203,28 @@ def empty_search_reason(db, profile, request):
         return "city"
     matching = [dish for dish in in_city if matches_restaurant(venues[dish.restaurant_id], profile,
                                                                request.model_copy(update={"open_only": False}))]
+    if not matching:
+        return "venue"
     available = [dish for dish in matching if venues[dish.restaurant_id]["is_open"] is True
                  and dish.raw.get("is_available", True) is True]
     if not available:
         return "unavailable"
-    safe = []
-    for dish in available:
-        try:
-            check_dish(dish.raw, profile.diet, profile.allergens)
-            check_dish(dish.raw, request.diet, criteria.allergens if criteria else [])
-            safe.append(dish)
-        except HTTPException:
-            pass
-    if not safe:
-        return "dietary"
+    safe = available
+    for diet, allergens, reason in (
+        (request.diet, [], "requested_diet"),
+        (profile.diet, [], "dietary"),
+        ("any", profile.allergens + (criteria.allergens if criteria else []), "allergens"),
+    ):
+        survivors = []
+        for dish in safe:
+            try:
+                check_dish(dish.raw, diet, allergens)
+                survivors.append(dish)
+            except HTTPException:
+                continue
+        if not survivors:
+            return reason
+        safe = survivors
     if criteria and criteria.max_eta_minutes:
         try:
             safe = [dish for dish in safe if eta(venues[dish.restaurant_id], profile, dish.raw["prep_minutes"])

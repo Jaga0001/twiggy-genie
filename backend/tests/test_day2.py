@@ -106,7 +106,8 @@ def test_dataset(scenario, inference):
             assert not result["dishes"]
         if scenario in {3, 6, 10, 12}:
             assert any(phrase in result["assistant_response"].casefold() for phrase in (
-                "saved dietary", "listed for this city", "couldn't find that dish in",
+                "saved dietary", "listed for this city", "failed the allergen check", "matches the venue",
+                "matching that name in", "requested diet",
                 "exceed the saved or requested budget",
             ))
         with Session() as db:
@@ -529,3 +530,74 @@ def test_previous_cards(chat_http, inference):
     inference({"action": "menu", "city": "Pune", "criteria": {"restaurant": "R001"}})
     menu = turn(http, headers, "show the menu for R001", added)
     assert menu["tools_executed"] == ["get_menu"]
+
+
+def test_preview_order_uses_profile_budget_not_search_budget(chat_http, inference):
+    if LIVE:
+        pytest.skip("Requires fixed catalog prices")
+    http, headers = chat_http
+    with Session.begin() as db:
+        db.get(Dish, "D0001").price = 27_000
+    profile(http, headers, diet="vegetarian", budget_paise=500_000)
+    inference({"diet": "vegetarian", "budget_paise": 30_000})
+    search = turn(http, headers, "Find Vegetarian dishes under ₹300 in Pune")
+    assert search["dishes"] and search["dishes"][0]["id"] == "D0001"
+    added = turn(http, headers, "add 5 D0001", search)
+    assert added["cart"]["total_paise"] == 135_000
+    preview = turn(http, headers, "preview order", added)
+    assert preview["error"] is None
+    assert preview["order_preview"]["total_paise"] == 135_000
+    assert preview["confirmation_required"] == "confirm order"
+
+    # A new non-follow-up search clears the previous search budget filter, while profile budget still blocks overspending.
+    inference({"city": "Pune"})
+    fresh = turn(http, headers, "Find restaurants in Pune", preview)
+    assert fresh["restaurants"]
+    profile(http, headers, diet="vegetarian", budget_paise=100_000)
+    blocked = turn(http, headers, "preview order", fresh)
+    assert blocked["error"] == "Total exceeds budget"
+    assert blocked["order_preview"] is None
+
+
+@pytest.mark.parametrize("request_text", [
+    "Show me non veg dishes under 1000.",
+    "Show non-vegetarian food below \u20b91,000.",
+])
+def test_catalog_search_deltas(request_text, inference):
+    assert import_data(DATA) == (120, 3000)
+    with TestClient(app, base_url="http://localhost") as http:
+        headers, _ = register(http)
+        profile(http, headers, city="Bengaluru")
+        prior = None
+
+        def ask(message, **intent):
+            nonlocal prior
+            inference({"kind": "food", **intent})
+            prior = turn(http, headers, message, prior)
+            assert not prior["error"], prior["error"]
+            return app.state.conversations[prior["conversation_id"]].filters
+
+        first = ask("Show me dishes under \u20b9300 in Bengaluru.", city="Bengaluru", budget_paise=30000)
+        assert first.budget_paise == 30000 and prior["dishes"]
+        second = ask(request_text, diet="nonvegetarian", budget_paise=100000, criteria={"dish": "veg"})
+        assert second.city == "Bengaluru" and second.budget_paise == 100000
+        assert second.diet == "nonvegetarian" and second.criteria.dish == ""
+        assert prior["dishes"] and all(row["veg_type"] == "nonveg" for row in prior["dishes"])
+        with Session() as db:
+            venues = {r.id for r in db.query(Restaurant) if r.raw["city"] == "Bengaluru" and r.raw["is_open"]}
+            assert sum(d.restaurant_id in venues and d.raw["veg_type"] == "nonveg"
+                       and d.raw.get("is_available", True) and d.price <= 100000 for d in db.query(Dish)) == 56
+        changed = ask("Actually, increase my budget to \u20b9800.", kind="refine", budget_paise=80000)
+        assert changed.budget_paise == 80000 and changed.diet == "nonvegetarian"
+        chicken = ask("Only chicken dishes.", kind="refine", criteria={"dish": "chicken"})
+        assert chicken.criteria.dish == "chicken" and chicken.budget_paise == 80000
+        veg = ask("Make it vegetarian instead.", kind="refine", diet="vegetarian")
+        assert veg.diet == "vegetarian" and not veg.criteria.dish and veg.budget_paise == 80000
+        lowest = min(row["price_paise"] for row in prior["dishes"])
+        reference = prior["dishes"][1]
+        detail = ask("What about the second dish?", kind="detail", position=2)
+        assert detail == veg and reference["id"] in prior["assistant_response"]
+        cheaper = ask("Show me something cheaper.", kind="refine", relative="cheaper")
+        assert cheaper.budget_paise == lowest - 1
+        named = ask("Veg Hakka Noodles", criteria={"dish": "Veg Hakka Noodles"})
+        assert named.criteria.dish == "veg hakka noodles"

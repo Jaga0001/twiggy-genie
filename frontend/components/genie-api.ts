@@ -75,14 +75,95 @@ export const rupees = (paise: number) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2,
 }).format(paise / 100);
 
-export function deliveryLocation(): Promise<Pick<Profile, "latitude" | "longitude">> {
+const CATALOG_CITY_CENTERS: ReadonlyArray<{ city: string; lat: number; lng: number }> = [
+  { city: "Bengaluru", lat: 12.9716, lng: 77.5946 },
+  { city: "Chennai", lat: 13.0827, lng: 80.2707 },
+  { city: "Delhi", lat: 28.6139, lng: 77.2090 },
+  { city: "Hyderabad", lat: 17.3850, lng: 78.4867 },
+  { city: "Mumbai", lat: 19.0760, lng: 72.8777 },
+  { city: "Pune", lat: 18.5204, lng: 73.8567 },
+];
+
+const CITY_ALIASES: Record<string, string> = {
+  bangalore: "Bengaluru",
+  bengaluru: "Bengaluru",
+  "bengaluru urban": "Bengaluru",
+  chennai: "Chennai",
+  "greater chennai": "Chennai",
+  madras: "Chennai",
+  delhi: "Delhi",
+  "new delhi": "Delhi",
+  "nct of delhi": "Delhi",
+  hyderabad: "Hyderabad",
+  secunderabad: "Hyderabad",
+  mumbai: "Mumbai",
+  bombay: "Mumbai",
+  "greater mumbai": "Mumbai",
+  "mumbai suburban": "Mumbai",
+  pune: "Pune",
+  poona: "Pune",
+  "pimpri-chinchwad": "Pune",
+  "pimpri chinchwad": "Pune",
+};
+
+function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const arc =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, arc)));
+}
+
+function normalizeCity(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+  return CITY_ALIASES[trimmed.toLowerCase()] ?? trimmed.slice(0, 80);
+}
+
+async function resolveCityFromCoords(latitude: number, longitude: number): Promise<string> {
+  let nearest: { city: string; km: number } | null = null;
+  for (const entry of CATALOG_CITY_CENTERS) {
+    const km = distanceKm(latitude, longitude, entry.lat, entry.lng);
+    if (!nearest || km < nearest.km) nearest = { city: entry.city, km };
+  }
+  if (nearest && nearest.km <= 55) return nearest.city;
+
+  const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&localityLanguage=en`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(6000) }).catch(() => null);
+  if (response?.ok) {
+    const data = (await response.json().catch(() => null)) as {
+      city?: string;
+      locality?: string;
+      principalSubdivision?: string;
+    } | null;
+    if (data) {
+      const candidates = [data.city, data.locality, data.principalSubdivision]
+        .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+      for (const candidate of candidates) {
+        const mapped = CITY_ALIASES[candidate.trim().toLowerCase()];
+        if (mapped) return mapped;
+      }
+      if (candidates[0]) return normalizeCity(candidates[0]);
+    }
+  }
+  throw new Error("Could not find your city from your current location. Check your connection and try again.");
+}
+
+export function deliveryLocation(): Promise<Pick<Profile, "city" | "latitude" | "longitude">> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("Location sharing is unavailable. Open Genie in a browser that supports location access."));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+      ({ coords }) => {
+        const { latitude, longitude } = coords;
+        void resolveCityFromCoords(latitude, longitude)
+          .then(city => resolve({ city, latitude, longitude }))
+          .catch(reject);
+      },
       cause => reject(new Error(cause.code === 1
         ? "Location access was blocked. Allow it in your browser settings and try again."
         : "Could not get your location. Check your device location settings and try again.")),

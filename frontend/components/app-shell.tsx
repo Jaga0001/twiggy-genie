@@ -5,7 +5,7 @@ import { LoaderCircle, Mic, Square } from "lucide-react";
 import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, Skeleton } from "./ui";
 import { DishCard, DishPhoto, RestaurantCard } from "./recommendation-cards";
 import { Icon } from "./icon";
-import { AccountForm, ProfileForm, SUPPORTED_CITIES } from "./account";
+import { AccountForm, ProfileForm } from "./account";
 import { api, ApiError, clearAccountStorage, deliveryLocation, rupees, type Cart, type Order, type OrderStatus, type OrderSummary, type Preview, type Profile, type Reply } from "./genie-api";
 
 const chatStorage = "twiggy-chat";
@@ -318,8 +318,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toast, setToast] = useState("");
   const [previewAfterLocation, setPreviewAfterLocation] = useState(false);
-  const [locationCity, setLocationCity] = useState("");
-  const [locationLoading, setLocationLoading] = useState<"current" | "city" | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const latestTurn = useRef<HTMLElement>(null);
   const working = useRef(false);
@@ -553,7 +552,6 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
 
   function openLocationDialog(forPreview = false) {
     if (!profile) { setAuthDialogOpen(true); return; }
-    setLocationCity(SUPPORTED_CITIES.includes(profile.city) ? profile.city : "");
     setError("");
     setPreviewAfterLocation(forPreview);
     setDrawer("location");
@@ -562,41 +560,24 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
   async function requestCurrentDeliveryLocation() {
     if (!profile) return;
     let saved = false;
-    setLocationLoading("current");
+    let cityChanged = false;
+    let detectedCity = "";
+    setLocationLoading(true);
     await commerce(async () => {
       const location = await deliveryLocation();
       const current = await api<Profile>("profile");
-      setProfile(await api<Profile>("profile", "PUT", { ...current, ...location }));
+      detectedCity = location.city || current.city;
+      cityChanged = Boolean(detectedCity) && current.city.trim().toLowerCase() !== detectedCity.trim().toLowerCase();
+      setProfile(await api<Profile>("profile", "PUT", { ...current, ...location, city: detectedCity }));
       saved = true;
     });
-    setLocationLoading(null);
+    setLocationLoading(false);
     if (!saved) return;
+    if (cityChanged && !previewAfterLocation) newChat();
     setPreviewAfterLocation(false);
     setDrawer(null);
     if (previewAfterLocation) void send("preview order", undefined, undefined, "preview");
-    else announceCart("Delivery location updated");
-  }
-
-  async function confirmDeliveryCity() {
-    if (!profile || !SUPPORTED_CITIES.includes(locationCity)) return;
-    let saved = false;
-    const cityChanged = profile.city !== locationCity;
-    setLocationLoading("city");
-    await commerce(async () => {
-      const updated = await api<Profile>("profile", "PUT", {
-        ...profile,
-        city: locationCity,
-        ...(cityChanged ? { latitude: null, longitude: null } : {}),
-      });
-      setProfile(updated);
-      saved = true;
-    });
-    setLocationLoading(null);
-    if (!saved) return;
-    if (cityChanged) newChat();
-    setPreviewAfterLocation(false);
-    setDrawer(null);
-    announceCart("Delivery city updated");
+    else announceCart(detectedCity ? `Delivery city set to ${detectedCity}` : "Delivery location updated");
   }
 
   function orderAction(id: string, cancel = false) {
@@ -757,7 +738,7 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
         <Brand />
         <Button className="location-button" onClick={() => openLocationDialog()}
           aria-label={profile?.city ? `Delivery location, ${profile.city}` : "Set delivery location"}>
-          <Icon name="location" size={17} /><span><small>Deliver to</small><strong>{profile?.city ?? "Choose location"}</strong></span><Icon name="down" size={15} />
+          <Icon name="location" size={17} /><span><small>Deliver to</small><strong>{profile?.city || "Choose location"}</strong></span><Icon name="down" size={15} />
         </Button>
       </div>
       <nav className="top-nav desktop-only" aria-label="Main navigation">
@@ -955,23 +936,14 @@ export function AppShell({ initialProfile, register = false }: { initialProfile:
       if (!busy) { setDrawer(null); setPreviewAfterLocation(false); }
     }}>
       <section className="location-content" aria-busy={busy}>
-        <p className="location-copy">Choose your delivery city, or share your current location to check nearby delivery options.</p>
+        <p className="location-copy">Share your current location to find your delivery city and check nearby delivery options.</p>
         {showError}
         <Button className="location-current" disabled={busy} onClick={() => void requestCurrentDeliveryLocation()}>
-          <Icon name="location" size={18} />{locationLoading === "current" ? "Getting your location..." : "Use my current location"}
+          <Icon name="location" size={18} />{locationLoading ? "Finding your city..." : "Use my current location"}
         </Button>
-        <div className="location-divider" role="separator" aria-label="or choose manually"><span>or choose manually</span></div>
-        <label className="location-label" htmlFor="delivery-city">Delivery city</label>
-        <select id="delivery-city" className="input location-select" value={locationCity} disabled={busy}
-          onChange={event => { setLocationCity(event.target.value); setError(""); }}>
-          <option value="" disabled>Select a supported city</option>
-          {SUPPORTED_CITIES.map(city => <option key={city} value={city}>{city}</option>)}
-        </select>
         {locationLoading && <p className="location-status" role="status" aria-live="polite">
-          {locationLoading === "current" ? "Checking your location and saving it..." : "Saving your delivery city..."}
+          Detecting your city and saving your delivery location...
         </p>}
-        <Button className="location-confirm" disabled={busy || !SUPPORTED_CITIES.includes(locationCity)}
-          onClick={() => void confirmDeliveryCity()}>Confirm location</Button>
       </section>
     </Dialog>
     <Dialog title="Review your order" className="order-review" open={drawer === "review"} onClose={() => { setDrawer(null); setReview(null); }}>

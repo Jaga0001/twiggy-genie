@@ -101,7 +101,9 @@ export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, onChan
     setLocating(true);
     setError("");
     try {
-      setLocation(await deliveryLocation());
+      const detected = await deliveryLocation();
+      setLocation({ latitude: detected.latitude, longitude: detected.longitude });
+      if (detected.city) setCity(detected.city);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not get your location.");
     } finally {
@@ -116,7 +118,7 @@ export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, onChan
         <input type="hidden" name="city" value={profile.city} />
         <div className="profile-location-card">
           <span className="profile-location-mark"><Icon name="location" size={19} /></span>
-          <div className="profile-location-copy"><small>Delivering to</small><strong>{profile.city || "Choose a city"}</strong>
+          <div className="profile-location-copy"><small>Delivering to</small><strong>{profile.city || "Location not set"}</strong>
             <p>{profile.latitude !== null && profile.longitude !== null ? "Precise delivery location saved" : "City selected; precise location can be added when needed"}</p>
           </div>
           <Button className="profile-location-change" disabled={unavailable} onClick={onChangeLocation}>Change</Button>
@@ -128,7 +130,7 @@ export function ProfileForm({ profile, onSave, onSignOut, onSessionEnded, onChan
           setLocation({ latitude: null, longitude: null });
         }}>
           <option value="">Choose a city</option>
-          {profile.city && !SUPPORTED_CITIES.includes(profile.city) && <option value={profile.city}>{profile.city} (saved)</option>}
+          {city && !SUPPORTED_CITIES.includes(city) && <option value={city}>{city} (saved)</option>}
           {SUPPORTED_CITIES.map(city => <option key={city} value={city}>{city}</option>)}
         </select>
         <Button className="profile-location-change" disabled={unavailable} onClick={() => void requestLocation()}>

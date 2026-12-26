@@ -102,6 +102,8 @@ class Intent(Search):
 
 
 class SemanticTurn(Intent):
+    relative: Literal["cheaper", "faster"] | None = None
+    position: int | None = Field(default=None, strict=True, ge=1, le=10)
     kind: Literal["greeting", "identity", "casual", "ack", "food", "restaurants", "menu", "more",
                   "refine", "compare", "detail", "clarify", "unrelated", "unknown"]
 
@@ -150,7 +152,7 @@ class DishResults(Wire):
 
 class SearchResults(DishResults):
     restaurants: list[RestaurantCard]
-    empty_reason: Literal["not_in_catalog", "unavailable", "budget", "dietary", "city", "no_match"] | None = None
+    empty_reason: Literal["not_in_catalog", "unavailable", "budget", "dietary", "requested_diet", "allergens", "venue", "city", "no_match"] | None = None
 
 
 class CartLine(Wire):

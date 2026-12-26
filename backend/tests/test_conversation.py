@@ -126,6 +126,17 @@ def test_dietary_follow_up_drops_an_incompatible_old_dish():
     assert result.diet == "vegetarian" and result.criteria.dish == ""
 
 
+def test_new_search_clears_previous_search_budget_while_follow_up_keeps_it(monkeypatch):
+    import app.chat as chat
+
+    monkeypatch.setattr(chat.services, "catalog_terms", lambda _: [])
+    current = schemas.Search(budget_paise=30_000, diet="vegetarian")
+    fresh = merge_filters(schemas.SemanticTurn(action="search", kind="food", follow_up=False), current, "Find paneer")
+    assert fresh.budget_paise is None and fresh.diet == "vegetarian"
+    narrowed = merge_filters(schemas.SemanticTurn(action="search", kind="refine", follow_up=True), current, "Under 250")
+    assert narrowed.budget_paise == 25_000
+
+
 def test_groq_usage_low_effort_and_shared_cooldown(monkeypatch):
     import httpx
     from app.model import get_model, model_metrics
