@@ -605,6 +605,18 @@ def simple_search(text):
     return dish.split() == services.catalog_terms(dish)
 
 
+def fallback_dish(text):
+    """Keep a fallback dish phrase only when words outside diet/location/budget remain."""
+    stripped = BUDGET.sub(" ", ETA.sub(" ", LOW_PRICE.sub(" ", text)))
+    cities = "|".join(map(re.escape, CATALOG_CITIES))
+    cuisines = "|".join(map(re.escape, CUISINES))
+    stripped = re.sub(rf"\b(?:in|at|from|near)\s+(?:{cities})\b|\b(?:{cities}|{cuisines})\b", " ", stripped, flags=re.I)
+    stripped = DIET_OR_CATEGORY.sub(" ", GENERIC_FOOD.sub(" ", stripped))
+    stripped = re.sub(r"\b(?:find|show|get|give|want|order|me|for|with|and|the|some|any|a|an|in|on|to|please|spicy|dishes?)\b",
+                      " ", stripped, flags=re.I)
+    return text[:100] if re.search(r"[a-z]", stripped, re.I) else ""
+
+
 async def understand(model, state, text, profile, fallback):
     context = {
         "profile": {"city": profile.city, "diet": profile.diet, "allergies": profile.allergens,
@@ -634,7 +646,8 @@ async def understand(model, state, text, profile, fallback):
         turn = schemas.SemanticTurn.model_validate_json(response.content)
     except ValidationError:
         if fallback.kind == "food" and not allergy_restriction(text):
-            return schemas.SemanticTurn(action="search", kind="food", criteria=schemas.Criteria(dish=text[:100]))
+            return schemas.SemanticTurn(action="search", kind="food",
+                                      criteria=schemas.Criteria(dish=fallback_dish(text)))
         raise ModelError("Invalid model intent") from None
     if turn.relative:
         turn.kind = "refine"

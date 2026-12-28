@@ -101,7 +101,14 @@ def test_malformed_semantic_output_uses_the_existing_safe_route():
     async def run():
         turn = await understand(InvalidIntent(), Conversation(1), "Find idli in Chennai",
                                 schemas.Profile(city="Chennai"), schemas.Route(kind="food"))
-        assert turn.action == "search" and turn.kind == "food"
+        assert turn.action == "search" and turn.kind == "food" and turn.criteria.dish == "Find idli in Chennai"
+        diet_turn = await understand(InvalidIntent(), Conversation(1),
+                                     "find vegetarian dishes under \u20b9300 in bengaluru",
+                                     schemas.Profile(city="Pune"), schemas.Route(kind="food"))
+        assert diet_turn.action == "search" and diet_turn.kind == "food" and diet_turn.criteria.dish == ""
+        filters = merge_filters(diet_turn, schemas.Search(), "Find Vegetarian dishes under \u20b9300 in Bengaluru")
+        assert filters.city == "Bengaluru" and filters.diet == "vegetarian" and filters.budget_paise == 30_000
+        assert filters.criteria.dish == ""
 
     anyio.run(run)
 
