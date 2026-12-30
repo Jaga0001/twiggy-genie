@@ -8,6 +8,7 @@ export function backendRequest(path: string, token?: string, options?: RequestIn
     headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(path === "chat" ? 200_000 : 10_000),
+    // Login may have to wake a sleeping Render instance, which can take about a minute.
+    signal: AbortSignal.timeout(path === "chat" ? 200_000 : path.startsWith("auth/") ? 90_000 : 10_000),
   });
 }

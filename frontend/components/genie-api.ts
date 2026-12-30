@@ -52,7 +52,7 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
   const response = await fetch(`/api/genie/${path}`, {
-    method, cache: "no-store", signal: AbortSignal.timeout(path === "chat" ? 210_000 : 20_000),
+    method, cache: "no-store", signal: AbortSignal.timeout(path === "chat" ? 210_000 : path.startsWith("auth/") ? 100_000 : 20_000),
     ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   }).catch(cause => {
     if (cause instanceof Error && cause.name === "TimeoutError") {
